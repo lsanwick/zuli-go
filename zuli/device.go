@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/go-ble/ble"
-	"github.com/go-ble/ble/darwin"
 )
 
 const zuliCompanyID uint16 = 0x0195
@@ -43,10 +42,8 @@ func isZuli(a ble.Advertisement) bool {
 	return a.LocalName() == AdvertisedName
 }
 
-// newDevice creates the platform BLE device and sets it as default.
-func newDevice() (*darwin.Device, error) {
-	return darwin.NewDevice()
-}
+// newDevice is implemented per platform in backend_darwin.go /
+// backend_linux.go / backend_other.go.
 
 // Scan finds one Zuli Smartplug advertisement.
 // Note: ble.Find returns the deadline error even when it collected matches,
@@ -297,7 +294,8 @@ func DecodeAdvertisement(a ble.Advertisement) AdvertData {
 	mfg := a.ManufacturerData()
 	d.Raw = mfg
 	// CoreBluetooth reports the company ID as the first two bytes, little
-	// endian. Accept both that and bare payloads.
+	// endian; the Linux (raw HCI) backend may differ. Accept both byte
+	// orders plus bare payloads.
 	payload := mfg
 	if len(mfg) >= 2 && uint16(mfg[0])|uint16(mfg[1])<<8 == zuliCompanyID {
 		payload = mfg[2:]

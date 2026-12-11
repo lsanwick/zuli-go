@@ -12,7 +12,7 @@ import (
 
 // ScannedDevice is one unique plug seen during a scan window.
 type ScannedDevice struct {
-	Addr   string     // platform address (CoreBluetooth UUID on macOS)
+	Addr   string     // platform address (CoreBluetooth UUID on macOS, MAC on Linux)
 	Advert AdvertData // latest advertisement for this address
 }
 

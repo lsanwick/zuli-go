@@ -43,6 +43,19 @@ go build ./cmd/...
 ./zuliserver                 # http://localhost:8737
 ```
 
+### Cross-compiling for Linux (e.g. Raspberry Pi 3)
+
+```sh
+GOOS=linux GOARCH=arm GOARM=7 go build -o zuliserver-pi ./cmd/zuliserver
+```
+
+The BLE layer is platform-split (`zuli/backend_*.go`): macOS uses
+CoreBluetooth; Linux uses go-ble's raw HCI socket backend, which talks
+directly to the controller — on the Pi that means running as root (or with
+`CAP_NET_RAW`) and freeing the adapter from `bluetoothd` (e.g. stop
+`bluetooth.service`, or use a second adapter via `hciX`). The UI assets are
+embedded at build time, so the Pi needs nothing but the binary.
+
 The UI lists discovered plugs with a power switch and signal bars, manages
 groups (shared schedules pushed to members), and shows per-plug desired config
 with a divergence-aware save & sync. The server reconnects and keeps state

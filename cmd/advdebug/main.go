@@ -1,4 +1,6 @@
 // Debug: print every advertisement for 8 seconds, unfiltered.
+// The platform BLE device comes from device_darwin.go / device_linux.go /
+// device_other.go in this directory.
 package main
 
 import (
@@ -7,11 +9,10 @@ import (
 	"time"
 
 	"github.com/go-ble/ble"
-	"github.com/go-ble/ble/darwin"
 )
 
 func main() {
-	d, err := darwin.NewDevice()
+	d, err := newDevice()
 	if err != nil {
 		panic(err)
 	}
