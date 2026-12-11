@@ -1,0 +1,202 @@
+{"ts": "2026-12-09T13:39:57.254", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:39:58.640", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:39:58.761", "event": "cmd", "label": "mode dimmable", "request": "1001", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:39:58.908", "event": "cmd", "label": "on100 load", "request": "170000000064000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:40:02.058", "event": "cmd", "label": "energy info", "request": "2100", "response": "210c", "note": ""}
+{"ts": "2026-12-09T13:40:02.211", "event": "cmd", "label": "energy accum bare", "request": "22", "response": "220c", "note": ""}
+{"ts": "2026-12-09T13:40:02.358", "event": "cmd", "label": "energy accum 0", "request": "2200", "response": "220c", "note": ""}
+{"ts": "2026-12-09T13:40:02.481", "event": "cmd", "label": "latch id 0", "request": "230000", "response": "230c", "note": ""}
+{"ts": "2026-12-09T13:40:02.598", "event": "cmd", "label": "latch id 1", "request": "230001", "response": "230c", "note": ""}
+{"ts": "2026-12-09T13:41:02.721", "event": "cmd", "label": "energy info +60s", "request": "2100", "response": "210c", "note": ""}
+{"ts": "2026-12-09T13:41:02.839", "event": "cmd", "label": "energy accum +60s", "request": "2200", "response": "220c", "note": ""}
+{"ts": "2026-12-09T13:41:02.959", "event": "cmd", "label": "latch id 0 +60s", "request": "230000", "response": "230c", "note": ""}
+{"ts": "2026-12-09T13:41:03.082", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:41:03.198", "event": "cmd", "label": "energy info off", "request": "2100", "response": "210c", "note": ""}
+{"ts": "2026-12-09T13:41:03.324", "event": "cmd", "label": "energy accum off", "request": "2200", "response": "220c", "note": ""}
+{"ts": "2026-12-09T13:41:03.440", "event": "cmd", "label": "network get", "request": "0a00", "response": "0a0f", "note": ""}
+{"ts": "2026-12-09T13:41:03.558", "event": "cmd", "label": "network get2", "request": "0b00", "response": "0b0f", "note": ""}
+{"ts": "2026-12-09T13:41:03.678", "event": "cmd", "label": "default output get", "request": "5000", "response": "500c", "note": ""}
+{"ts": "2026-12-09T13:41:03.832", "event": "cmd", "label": "default output get2", "request": "5100", "response": "510c", "note": ""}
+{"ts": "2026-12-09T13:41:03.949", "event": "cmd", "label": "bookmark", "request": "7e", "response": "7e0c", "note": ""}
+{"ts": "2026-12-09T13:41:04.099", "event": "cmd", "label": "batch bare", "request": "7f", "response": "7f0c", "note": ""}
+{"ts": "2026-12-09T13:41:04.218", "event": "cmd", "label": "mode appliance", "request": "1000", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:41:04.369", "event": "cmd", "label": "on100", "request": "170000000064000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:41:04.500", "event": "cmd", "label": "baseline/16", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:04.609", "event": "cmd", "label": "baseline/14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:04.730", "event": "cmd", "label": "baseline/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:04.850", "event": "cmd", "label": "baseline/20", "request": "20", "response": "20000024000ff403ac01ccad", "note": ""}
+{"ts": "2026-12-09T13:41:04.973", "event": "cmd", "label": "baseline/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:05.028", "event": "char_read", "label": "baseline/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:05.151", "event": "cmd", "label": "set byte1=91", "request": "15649100fa8000fa", "response": "1502", "note": ""}
+{"ts": "2026-12-09T13:41:05.268", "event": "cmd", "label": "byte1=91/16", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:05.394", "event": "cmd", "label": "byte1=91/14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:05.509", "event": "cmd", "label": "byte1=91/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:05.628", "event": "cmd", "label": "byte1=91/20", "request": "20", "response": "2000002c0013ba03b701ccc8", "note": ""}
+{"ts": "2026-12-09T13:41:05.749", "event": "cmd", "label": "byte1=91/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:05.811", "event": "char_read", "label": "byte1=91/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:05.959", "event": "cmd", "label": "restore byte1", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:06.081", "event": "cmd", "label": "set byte2=11", "request": "15648011fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:06.199", "event": "cmd", "label": "byte2=11/16", "request": "16", "response": "1600648011fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:06.319", "event": "cmd", "label": "byte2=11/14", "request": "14", "response": "140064648011fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:06.442", "event": "cmd", "label": "byte2=11/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:06.558", "event": "cmd", "label": "byte2=11/20", "request": "20", "response": "2000002d0013f103b901cc8c", "note": ""}
+{"ts": "2026-12-09T13:41:06.678", "event": "cmd", "label": "byte2=11/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:06.739", "event": "char_read", "label": "byte2=11/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:06.858", "event": "cmd", "label": "restore byte2", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:06.980", "event": "cmd", "label": "set byte3=0b", "request": "156480000b8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:07.099", "event": "cmd", "label": "byte3=0b/16", "request": "16", "response": "16006480000b8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:07.221", "event": "cmd", "label": "byte3=0b/14", "request": "14", "response": "1400646480000b8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:07.338", "event": "cmd", "label": "byte3=0b/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:07.462", "event": "cmd", "label": "byte3=0b/20", "request": "20", "response": "2000002d0013c703b701cc62", "note": ""}
+{"ts": "2026-12-09T13:41:07.580", "event": "cmd", "label": "byte3=0b/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:07.638", "event": "char_read", "label": "byte3=0b/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:07.758", "event": "cmd", "label": "restore byte3", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:07.878", "event": "cmd", "label": "set byte4=91", "request": "15648000fa9100fa", "response": "1502", "note": ""}
+{"ts": "2026-12-09T13:41:08.002", "event": "cmd", "label": "byte4=91/16", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:08.118", "event": "cmd", "label": "byte4=91/14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:08.239", "event": "cmd", "label": "byte4=91/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:08.359", "event": "cmd", "label": "byte4=91/20", "request": "20", "response": "2000002d0013b703b701cc4b", "note": ""}
+{"ts": "2026-12-09T13:41:08.479", "event": "cmd", "label": "byte4=91/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:08.540", "event": "char_read", "label": "byte4=91/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:08.659", "event": "cmd", "label": "restore byte4", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:08.779", "event": "cmd", "label": "set byte5=11", "request": "15648000fa8011fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:08.899", "event": "cmd", "label": "byte5=11/16", "request": "16", "response": "1600648000fa8011fa", "note": ""}
+{"ts": "2026-12-09T13:41:09.019", "event": "cmd", "label": "byte5=11/14", "request": "14", "response": "140064648000fa8011fa", "note": ""}
+{"ts": "2026-12-09T13:41:09.139", "event": "cmd", "label": "byte5=11/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:09.259", "event": "cmd", "label": "byte5=11/20", "request": "20", "response": "2000002d0013d203b601cc7c", "note": ""}
+{"ts": "2026-12-09T13:41:09.381", "event": "cmd", "label": "byte5=11/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:09.439", "event": "char_read", "label": "byte5=11/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:09.559", "event": "cmd", "label": "restore byte5", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:09.679", "event": "cmd", "label": "set byte6=0b", "request": "15648000fa80000b", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:09.799", "event": "cmd", "label": "byte6=0b/16", "request": "16", "response": "1600648000fa80000b", "note": ""}
+{"ts": "2026-12-09T13:41:09.922", "event": "cmd", "label": "byte6=0b/14", "request": "14", "response": "140064648000fa80000b", "note": ""}
+{"ts": "2026-12-09T13:41:10.039", "event": "cmd", "label": "byte6=0b/07", "request": "07", "response": "070000000000", "note": ""}
+{"ts": "2026-12-09T13:41:10.158", "event": "cmd", "label": "byte6=0b/20", "request": "20", "response": "2000002d0013de03b901ccc1", "note": ""}
+{"ts": "2026-12-09T13:41:10.280", "event": "cmd", "label": "byte6=0b/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:41:10.338", "event": "char_read", "label": "byte6=0b/04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:41:10.458", "event": "cmd", "label": "restore byte6", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:41:10.581", "event": "cmd", "label": "final attr get", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:41:10.699", "event": "cmd", "label": "base remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:10.820", "event": "cmd", "label": "base add", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:10.939", "event": "cmd", "label": "base info", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:11.059", "event": "cmd", "label": "base info2", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:11.179", "event": "cmd", "label": "action=2 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:11.299", "event": "cmd", "label": "action=2 add", "request": "3300020000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:11.420", "event": "cmd", "label": "action=2 info", "request": "3000", "response": "3000010a01f27c", "note": ""}
+{"ts": "2026-12-09T13:41:11.539", "event": "cmd", "label": "action=2 info2", "request": "3000", "response": "3000010a01f27c", "note": ""}
+{"ts": "2026-12-09T13:41:11.689", "event": "cmd", "label": "action=3 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:11.809", "event": "cmd", "label": "action=3 add", "request": "3300030000071e007f0100", "response": "3306", "note": ""}
+{"ts": "2026-12-09T13:41:11.930", "event": "cmd", "label": "action=3 info", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:41:12.049", "event": "cmd", "label": "action=3 info2", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:41:12.169", "event": "cmd", "label": "hh=0 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:12.289", "event": "cmd", "label": "hh=0 add", "request": "3300010000001e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:12.414", "event": "cmd", "label": "hh=0 info", "request": "3000", "response": "3000010a01fac1", "note": ""}
+{"ts": "2026-12-09T13:41:12.529", "event": "cmd", "label": "hh=0 info2", "request": "3000", "response": "3000010a01fac1", "note": ""}
+{"ts": "2026-12-09T13:41:12.651", "event": "cmd", "label": "hh=1 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:12.772", "event": "cmd", "label": "hh=1 add", "request": "3300010000011e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:12.889", "event": "cmd", "label": "hh=1 info", "request": "3000", "response": "3000010a01bd12", "note": ""}
+{"ts": "2026-12-09T13:41:13.040", "event": "cmd", "label": "hh=1 info2", "request": "3000", "response": "3000010a01bd12", "note": ""}
+{"ts": "2026-12-09T13:41:13.189", "event": "cmd", "label": "hh=23 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:13.310", "event": "cmd", "label": "hh=23 add", "request": "3300010000171e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:13.431", "event": "cmd", "label": "hh=23 info", "request": "3000", "response": "3000010a01006d", "note": ""}
+{"ts": "2026-12-09T13:41:13.550", "event": "cmd", "label": "hh=23 info2", "request": "3000", "response": "3000010a01006d", "note": ""}
+{"ts": "2026-12-09T13:41:13.672", "event": "cmd", "label": "hh=12 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:13.790", "event": "cmd", "label": "hh=12 add", "request": "33000100000c1e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:13.909", "event": "cmd", "label": "hh=12 info", "request": "3000", "response": "3000010a01eb76", "note": ""}
+{"ts": "2026-12-09T13:41:14.029", "event": "cmd", "label": "hh=12 info2", "request": "3000", "response": "3000010a01eb76", "note": ""}
+{"ts": "2026-12-09T13:41:14.150", "event": "cmd", "label": "mm=0 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:14.269", "event": "cmd", "label": "mm=0 add", "request": "33000100000700007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:14.420", "event": "cmd", "label": "mm=0 info", "request": "3000", "response": "3000010a01382a", "note": ""}
+{"ts": "2026-12-09T13:41:14.538", "event": "cmd", "label": "mm=0 info2", "request": "3000", "response": "3000010a01382a", "note": ""}
+{"ts": "2026-12-09T13:41:14.659", "event": "cmd", "label": "mm=1 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:14.780", "event": "cmd", "label": "mm=1 add", "request": "33000100000701007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:14.900", "event": "cmd", "label": "mm=1 info", "request": "3000", "response": "3000010a01804b", "note": ""}
+{"ts": "2026-12-09T13:41:15.020", "event": "cmd", "label": "mm=1 info2", "request": "3000", "response": "3000010a01804b", "note": ""}
+{"ts": "2026-12-09T13:41:15.139", "event": "cmd", "label": "mm=15 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:15.259", "event": "cmd", "label": "mm=15 add", "request": "3300010000070f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:15.379", "event": "cmd", "label": "mm=15 info", "request": "3000", "response": "3000010a01b2c3", "note": ""}
+{"ts": "2026-12-09T13:41:15.498", "event": "cmd", "label": "mm=15 info2", "request": "3000", "response": "3000010a01b2c3", "note": ""}
+{"ts": "2026-12-09T13:41:15.651", "event": "cmd", "label": "mm=59 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:15.773", "event": "cmd", "label": "mm=59 add", "request": "3300010000073b007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:15.890", "event": "cmd", "label": "mm=59 info", "request": "3000", "response": "3000010a012a88", "note": ""}
+{"ts": "2026-12-09T13:41:16.011", "event": "cmd", "label": "mm=59 info2", "request": "3000", "response": "3000010a012a88", "note": ""}
+{"ts": "2026-12-09T13:41:16.128", "event": "cmd", "label": "mm=31 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:16.252", "event": "cmd", "label": "mm=31 add", "request": "3300010000071f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:16.369", "event": "cmd", "label": "mm=31 info", "request": "3000", "response": "3000010a0185b8", "note": ""}
+{"ts": "2026-12-09T13:41:16.488", "event": "cmd", "label": "mm=31 info2", "request": "3000", "response": "3000010a0185b8", "note": ""}
+{"ts": "2026-12-09T13:41:16.608", "event": "cmd", "label": "ss=1 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:16.729", "event": "cmd", "label": "ss=1 add", "request": "3300010000071e017f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:16.849", "event": "cmd", "label": "ss=1 info", "request": "3000", "response": "3000010a017879", "note": ""}
+{"ts": "2026-12-09T13:41:16.970", "event": "cmd", "label": "ss=1 info2", "request": "3000", "response": "3000010a017879", "note": ""}
+{"ts": "2026-12-09T13:41:17.090", "event": "cmd", "label": "ss=30 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:17.211", "event": "cmd", "label": "ss=30 add", "request": "3300010000071e1e7f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:17.358", "event": "cmd", "label": "ss=30 info", "request": "3000", "response": "3000010a01a7fe", "note": ""}
+{"ts": "2026-12-09T13:41:17.508", "event": "cmd", "label": "ss=30 info2", "request": "3000", "response": "3000010a01a7fe", "note": ""}
+{"ts": "2026-12-09T13:41:17.659", "event": "cmd", "label": "ss=59 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:17.809", "event": "cmd", "label": "ss=59 add", "request": "3300010000071e3b7f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:17.959", "event": "cmd", "label": "ss=59 info", "request": "3000", "response": "3000010a01d1f7", "note": ""}
+{"ts": "2026-12-09T13:41:18.079", "event": "cmd", "label": "ss=59 info2", "request": "3000", "response": "3000010a01d1f7", "note": ""}
+{"ts": "2026-12-09T13:41:18.199", "event": "cmd", "label": "wd=01 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:18.321", "event": "cmd", "label": "wd=01 add", "request": "3300010000071e00010100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:18.439", "event": "cmd", "label": "wd=01 info", "request": "3000", "response": "3000010a01eff7", "note": ""}
+{"ts": "2026-12-09T13:41:18.558", "event": "cmd", "label": "wd=01 info2", "request": "3000", "response": "3000010a01eff7", "note": ""}
+{"ts": "2026-12-09T13:41:18.680", "event": "cmd", "label": "wd=02 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:18.830", "event": "cmd", "label": "wd=02 add", "request": "3300010000071e00020100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:18.979", "event": "cmd", "label": "wd=02 info", "request": "3000", "response": "3000010a010125", "note": ""}
+{"ts": "2026-12-09T13:41:19.099", "event": "cmd", "label": "wd=02 info2", "request": "3000", "response": "3000010a010125", "note": ""}
+{"ts": "2026-12-09T13:41:19.220", "event": "cmd", "label": "wd=7e remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:19.339", "event": "cmd", "label": "wd=7e add", "request": "3300010000071e007e0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:19.459", "event": "cmd", "label": "wd=7e info", "request": "3000", "response": "3000010a019788", "note": ""}
+{"ts": "2026-12-09T13:41:19.578", "event": "cmd", "label": "wd=7e info2", "request": "3000", "response": "3000010a019788", "note": ""}
+{"ts": "2026-12-09T13:41:19.700", "event": "cmd", "label": "wd=00 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:19.821", "event": "cmd", "label": "wd=00 add", "request": "3300010000071e00000100", "response": "3306", "note": ""}
+{"ts": "2026-12-09T13:41:19.939", "event": "cmd", "label": "wd=00 info", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:41:20.059", "event": "cmd", "label": "wd=00 info2", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:41:20.180", "event": "cmd", "label": "enabled=0 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:20.299", "event": "cmd", "label": "enabled=0 add", "request": "3300010000071e007f0000", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:20.420", "event": "cmd", "label": "enabled=0 info", "request": "3000", "response": "3000010a0195fd", "note": ""}
+{"ts": "2026-12-09T13:41:20.540", "event": "cmd", "label": "enabled=0 info2", "request": "3000", "response": "3000010a0195fd", "note": ""}
+{"ts": "2026-12-09T13:41:20.660", "event": "cmd", "label": "id=1 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:20.779", "event": "cmd", "label": "id=1 add", "request": "3301010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:20.930", "event": "cmd", "label": "id=1 info", "request": "3000", "response": "3000010a019325", "note": ""}
+{"ts": "2026-12-09T13:41:21.049", "event": "cmd", "label": "id=1 info2", "request": "3000", "response": "3000010a019325", "note": ""}
+{"ts": "2026-12-09T13:41:21.169", "event": "cmd", "label": "id=2 remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:21.289", "event": "cmd", "label": "id=2 add", "request": "3302010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:21.408", "event": "cmd", "label": "id=2 info", "request": "3000", "response": "3000010a017000", "note": ""}
+{"ts": "2026-12-09T13:41:21.558", "event": "cmd", "label": "id=2 info2", "request": "3000", "response": "3000010a017000", "note": ""}
+{"ts": "2026-12-09T13:41:21.678", "event": "cmd", "label": "gen remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:21.799", "event": "cmd", "label": "gen add 0", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:21.921", "event": "cmd", "label": "gen info 0", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:22.045", "event": "cmd", "label": "gen remove 0", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:41:22.159", "event": "cmd", "label": "gen add 1", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:22.278", "event": "cmd", "label": "gen info 1", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:22.400", "event": "cmd", "label": "gen remove 1", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:41:22.519", "event": "cmd", "label": "gen add 2", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:22.639", "event": "cmd", "label": "gen info 2", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:22.760", "event": "cmd", "label": "gen remove 2", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:41:22.880", "event": "cmd", "label": "gen add 3", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:23.001", "event": "cmd", "label": "gen info 3", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:23.122", "event": "cmd", "label": "gen remove 3", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:41:23.240", "event": "cmd", "label": "gen add 4", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:23.360", "event": "cmd", "label": "gen info 4", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:41:23.480", "event": "cmd", "label": "gen remove 4", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:41:23.600", "event": "cmd", "label": "infofit final", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:23.724", "event": "cmd", "label": "remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:23.841", "event": "cmd", "label": "add enabled=1", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:41:23.859", "event": "notify_error", "error": "Failed to update the notification status for characteristic 13: Error Domain=CBATTErrorDomain Code=6 \"The request is not supported.\" UserInfo={NSLocalizedDescription=The request is not supported.}"}
+{"ts": "2026-12-09T13:41:23.991", "event": "cmd", "label": "32 3201", "request": "3201", "response": "", "note": ""}
+{"ts": "2026-12-09T13:41:25.101", "event": "cmd", "label": "get1 3201", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:41:25.160", "event": "char_read", "label": "state04 3201", "response": "00"}
+{"ts": "2026-12-09T13:41:25.280", "event": "cmd", "label": "32 3200", "request": "3200", "response": "", "note": ""}
+{"ts": "2026-12-09T13:41:26.391", "event": "cmd", "label": "get1 3200", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:41:26.451", "event": "char_read", "label": "state04 3200", "response": "00"}
+{"ts": "2026-12-09T13:41:26.572", "event": "cmd", "label": "32 320101", "request": "320101", "response": "", "note": ""}
+{"ts": "2026-12-09T13:41:27.684", "event": "cmd", "label": "get1 320101", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:41:27.740", "event": "char_read", "label": "state04 320101", "response": "00"}
+{"ts": "2026-12-09T13:41:27.890", "event": "cmd", "label": "32 3200010000071e007f0100", "request": "3200010000071e007f0100", "response": "", "note": ""}
+{"ts": "2026-12-09T13:41:29.000", "event": "cmd", "label": "get1 3200010000071e007f0100", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:41:29.060", "event": "char_read", "label": "state04 3200010000071e007f0100", "response": "00"}
+{"ts": "2026-12-09T13:41:29.183", "event": "cmd", "label": "enable32 cleanup", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:41:29.299", "event": "cmd", "label": "mode appliance", "request": "1000", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:41:29.420", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:41:29.431", "event": "disconnected"}

@@ -1,0 +1,22 @@
+{"ts": "2026-12-09T13:04:03.802", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "rssi": -83, "mfr": {"405": "8cee64090002"}}
+{"ts": "2026-12-09T13:04:06.601", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:04:06.691", "event": "char_read", "label": "flags01", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564"}
+{"ts": "2026-12-09T13:04:06.751", "event": "char_read", "label": "state04", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T13:04:06.811", "event": "char_read", "label": "serial09", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1", "data": "5a53503130313030413135313032363430323732"}
+{"ts": "2026-12-09T13:04:06.870", "event": "char_read", "label": "second81", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "data": "010000000000"}
+{"ts": "2026-12-09T13:04:07.052", "event": "cmd", "label": "version", "request": "0600", "response": "060001000905000564", "note": ""}
+{"ts": "2026-12-09T13:04:07.170", "event": "cmd", "label": "flags", "request": "07", "response": "070000001003", "note": ""}
+{"ts": "2026-12-09T13:04:07.290", "event": "cmd", "label": "mode get", "request": "1100", "response": "110000", "note": ""}
+{"ts": "2026-12-09T13:04:07.441", "event": "cmd", "label": "clock get (pre-set)", "request": "09", "response": "090007df061602111215", "note": ""}
+{"ts": "2026-12-09T13:04:07.561", "event": "cmd", "label": "info", "request": "3000", "response": "3000000a00ffff", "note": ""}
+{"ts": "2026-12-09T13:04:07.682", "event": "cmd", "label": "sched get 1", "request": "3101", "response": "310600000000000000000000", "note": ""}
+{"ts": "2026-12-09T13:04:07.801", "event": "cmd", "label": "sched get 2", "request": "3102", "response": "310600000000000000000000", "note": ""}
+{"ts": "2026-12-09T13:04:07.922", "event": "cmd", "label": "sched get 3", "request": "3103", "response": "310600000000000000000000", "note": ""}
+{"ts": "2026-12-09T13:04:08.078", "event": "cmd", "label": "state 0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:04:08.191", "event": "cmd", "label": "read 14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:04:08.341", "event": "cmd", "label": "read 19", "request": "19", "response": "1900640000000000", "note": ""}
+{"ts": "2026-12-09T13:04:08.489", "event": "cmd", "label": "power 20", "request": "20", "response": "20000000000000000001ccda", "note": ""}
+{"ts": "2026-12-09T13:04:08.611", "event": "cmd", "label": "cmd 3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:04:08.736", "event": "cmd", "label": "clock set now", "request": "0807ea0c09040d0408", "response": "0800", "note": ""}
+{"ts": "2026-12-09T13:04:08.853", "event": "cmd", "label": "clock get after set", "request": "09", "response": "090007ea0c09040d0408", "note": ""}
+{"ts": "2026-12-09T13:04:08.856", "event": "disconnected"}

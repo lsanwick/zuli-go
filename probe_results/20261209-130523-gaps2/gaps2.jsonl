@@ -1,0 +1,96 @@
+{"ts": "2026-12-09T13:05:24.865", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "rssi": -86, "mfr": {"405": "8cee64000002"}}
+{"ts": "2026-12-09T13:05:26.462", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:05:26.583", "event": "cmd", "label": "mode appliance", "request": "1000", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:05:27.003", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:05:27.301", "event": "cmd", "label": "appl-off/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:05:27.421", "event": "cmd", "label": "appl-off/11", "request": "1100", "response": "110000", "note": ""}
+{"ts": "2026-12-09T13:05:27.541", "event": "cmd", "label": "appl-off/14", "request": "14", "response": "140000648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:27.662", "event": "cmd", "label": "appl-off/19", "request": "19", "response": "1900000000000000", "note": ""}
+{"ts": "2026-12-09T13:05:27.784", "event": "cmd", "label": "appl-off/20", "request": "20", "response": "20000000000000000001c6ab", "note": ""}
+{"ts": "2026-12-09T13:05:27.902", "event": "cmd", "label": "appl-off/3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:28.021", "event": "cmd", "label": "on100", "request": "170000000064000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:05:28.322", "event": "cmd", "label": "appl-on100/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:05:28.470", "event": "cmd", "label": "appl-on100/11", "request": "1100", "response": "110000", "note": ""}
+{"ts": "2026-12-09T13:05:28.591", "event": "cmd", "label": "appl-on100/14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:28.711", "event": "cmd", "label": "appl-on100/19", "request": "19", "response": "1900640000000000", "note": ""}
+{"ts": "2026-12-09T13:05:28.832", "event": "cmd", "label": "appl-on100/20", "request": "20", "response": "20000000000000000001cd00", "note": ""}
+{"ts": "2026-12-09T13:05:28.953", "event": "cmd", "label": "appl-on100/3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:29.071", "event": "cmd", "label": "mode dimmable", "request": "1001", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:05:29.522", "event": "cmd", "label": "on10", "request": "17000000000a000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:05:29.822", "event": "cmd", "label": "dimm-on10/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:05:29.942", "event": "cmd", "label": "dimm-on10/11", "request": "1100", "response": "110001", "note": ""}
+{"ts": "2026-12-09T13:05:30.062", "event": "cmd", "label": "dimm-on10/14", "request": "14", "response": "14000a648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:30.183", "event": "cmd", "label": "dimm-on10/19", "request": "19", "response": "19000a0000000000", "note": ""}
+{"ts": "2026-12-09T13:05:30.362", "event": "cmd", "label": "dimm-on10/20", "request": "20", "response": "20000000000000000001b751", "note": ""}
+{"ts": "2026-12-09T13:05:30.512", "event": "cmd", "label": "dimm-on10/3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:30.661", "event": "cmd", "label": "on100", "request": "170000000064000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:05:30.961", "event": "cmd", "label": "dimm-on100/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:05:31.081", "event": "cmd", "label": "dimm-on100/11", "request": "1100", "response": "110001", "note": ""}
+{"ts": "2026-12-09T13:05:31.201", "event": "cmd", "label": "dimm-on100/14", "request": "14", "response": "140064648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:31.321", "event": "cmd", "label": "dimm-on100/19", "request": "19", "response": "1900640000000000", "note": ""}
+{"ts": "2026-12-09T13:05:31.441", "event": "cmd", "label": "dimm-on100/20", "request": "20", "response": "200000000000000000019817", "note": ""}
+{"ts": "2026-12-09T13:05:31.561", "event": "cmd", "label": "dimm-on100/3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:31.681", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:05:32.010", "event": "cmd", "label": "dimm-off/0d", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:05:32.133", "event": "cmd", "label": "dimm-off/11", "request": "1100", "response": "110001", "note": ""}
+{"ts": "2026-12-09T13:05:32.256", "event": "cmd", "label": "dimm-off/14", "request": "14", "response": "140000648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:32.371", "event": "cmd", "label": "dimm-off/19", "request": "19", "response": "1900000000000000", "note": ""}
+{"ts": "2026-12-09T13:05:32.490", "event": "cmd", "label": "dimm-off/20", "request": "20", "response": "20000000000000000001c5eb", "note": ""}
+{"ts": "2026-12-09T13:05:32.610", "event": "cmd", "label": "dimm-off/3a", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:32.731", "event": "cmd", "label": "remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:05:32.852", "event": "cmd", "label": "add A on@07:30", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:32.973", "event": "cmd", "label": "add B off@22:15", "request": "3300020000160f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:33.152", "event": "cmd", "label": "info", "request": "3000", "response": "3000020a01884e", "note": ""}
+{"ts": "2026-12-09T13:05:33.271", "event": "cmd", "label": "remove V1 zcs-anon (A)", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:05:33.422", "event": "cmd", "label": "info after V1", "request": "3000", "response": "3000010a010701", "note": ""}
+{"ts": "2026-12-09T13:05:33.541", "event": "cmd", "label": "remove V2 idx=1 (B)", "request": "3401020000160f007f", "response": "3406", "note": ""}
+{"ts": "2026-12-09T13:05:33.691", "event": "cmd", "label": "info after V2", "request": "3000", "response": "3000010a010701", "note": ""}
+{"ts": "2026-12-09T13:05:33.811", "event": "cmd", "label": "remove V3 rec[0:8] (B)", "request": "3400020000160f007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:05:33.932", "event": "cmd", "label": "info after V3", "request": "3000", "response": "3000000a01ffff", "note": ""}
+{"ts": "2026-12-09T13:05:34.083", "event": "cmd", "label": "remove-all cleanup", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:05:34.201", "event": "cmd", "label": "info after cleanup", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:05:34.322", "event": "cmd", "label": "info fresh", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:05:34.445", "event": "cmd", "label": "add r1 on@07:30", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:34.562", "event": "cmd", "label": "info +r1", "request": "3000", "response": "3000010a013dd9", "note": ""}
+{"ts": "2026-12-09T13:05:34.682", "event": "cmd", "label": "add r2 off@22:15", "request": "3300020000160f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:34.801", "event": "cmd", "label": "info +r2", "request": "3000", "response": "3000020a01884e", "note": ""}
+{"ts": "2026-12-09T13:05:34.922", "event": "cmd", "label": "remove r1", "request": "3400010000071e007f", "response": "3400", "note": ""}
+{"ts": "2026-12-09T13:05:35.072", "event": "cmd", "label": "info r1-removed", "request": "3000", "response": "3000010a010701", "note": ""}
+{"ts": "2026-12-09T13:05:35.191", "event": "cmd", "label": "add r1b on@07:31", "request": "3300010000071f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:35.313", "event": "cmd", "label": "info r1b", "request": "3000", "response": "3000020a0129d1", "note": ""}
+{"ts": "2026-12-09T13:05:35.432", "event": "cmd", "label": "remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:05:35.552", "event": "cmd", "label": "info empty", "request": "3000", "response": "3000000a010000", "note": ""}
+{"ts": "2026-12-09T13:05:35.702", "event": "cmd", "label": "read14 before", "request": "14", "response": "140000648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:35.822", "event": "cmd", "label": "attr get", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:05:35.972", "event": "cmd", "label": "remove-all", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:05:36.124", "event": "cmd", "label": "add rec enabled=1", "request": "3300010000071e007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T13:05:36.241", "event": "cmd", "label": "get1 baseline", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:36.363", "event": "cmd", "label": "enable 3200", "request": "3200", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:36.784", "event": "cmd", "label": "get1 after 3200", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:36.903", "event": "cmd", "label": "enable 3201", "request": "3201", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:37.322", "event": "cmd", "label": "get1 after 3201", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:37.443", "event": "cmd", "label": "enable 320001", "request": "320001", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:37.863", "event": "cmd", "label": "get1 after 320001", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:37.983", "event": "cmd", "label": "enable 320101", "request": "320101", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:38.402", "event": "cmd", "label": "get1 after 320101", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:38.521", "event": "cmd", "label": "enable 320000", "request": "320000", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:38.941", "event": "cmd", "label": "get1 after 320000", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:39.062", "event": "cmd", "label": "enable 320100", "request": "320100", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:39.483", "event": "cmd", "label": "get1 after 320100", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:39.602", "event": "cmd", "label": "enable 3200010000071e007f0100", "request": "3200010000071e007f0100", "response": "", "note": ""}
+{"ts": "2026-12-09T13:05:40.022", "event": "cmd", "label": "get1 after 3200010000071e007f0100", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T13:05:40.142", "event": "cmd", "label": "remove-all cleanup", "request": "35b43c", "response": "3500", "note": ""}
+{"ts": "2026-12-09T13:05:40.263", "event": "cmd", "label": "mode get", "request": "1100", "response": "110001", "note": ""}
+{"ts": "2026-12-09T13:05:40.412", "event": "cmd", "label": "3a bare", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:40.564", "event": "cmd", "label": "3a param 0", "request": "3a00", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:40.711", "event": "cmd", "label": "3a param 1", "request": "3a01", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:40.832", "event": "cmd", "label": "3a param 2", "request": "3a02", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:40.952", "event": "cmd", "label": "3a param 3", "request": "3a03", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:41.072", "event": "cmd", "label": "3a param 4", "request": "3a04", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:41.192", "event": "cmd", "label": "3a param 5", "request": "3a05", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:41.311", "event": "cmd", "label": "mode appliance", "request": "1000", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:05:41.762", "event": "cmd", "label": "3a bare appliance", "request": "3a", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:41.912", "event": "cmd", "label": "3a appliance param 0", "request": "3a00", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:42.032", "event": "cmd", "label": "3a appliance param 1", "request": "3a01", "response": "3a000019", "note": ""}
+{"ts": "2026-12-09T13:05:42.155", "event": "cmd", "label": "mode dimmable", "request": "1001", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:05:42.167", "event": "disconnected"}

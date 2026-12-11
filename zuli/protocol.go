@@ -1,6 +1,6 @@
 // Package zuli is a Go client for Zuli Smartplug BLE devices, based on the
 // reverse-engineered protocol documented in the project wiki:
-// https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol
+// https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol
 package zuli
 
 import (

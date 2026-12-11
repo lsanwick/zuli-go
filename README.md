@@ -10,7 +10,7 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
   config, and a plug clock. `DiscoverProfile` figures out which characteristics
   the plug exposes; protocol encoding is covered by tests without hardware.
   The protocol itself is documented in the
-  [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol).
+  [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol).
 - **`internal/hub`** — a live supervisor: background scanning, auto-connect to
   known plugs, config sync, periodic telemetry refresh, and SSE fan-out of the
   full state document.
@@ -100,4 +100,4 @@ The REST contract lives in [`api/openapi.yaml`](api/openapi.yaml).
 
 ## License
 
-MIT. Protocol notes: [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol).
+MIT. Protocol notes: [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol).

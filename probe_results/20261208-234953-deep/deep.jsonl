@@ -1,0 +1,50 @@
+{"ts": "2026-12-08T23:49:56.795", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-08T23:49:56.857", "event": "char_read", "label": "flags(01)", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564"}
+{"ts": "2026-12-08T23:49:56.916", "event": "char_read", "label": "state(04)", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:49:56.976", "event": "char_read", "label": "serial(09)", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1", "data": "5a53503130313030413135313032363430323732"}
+{"ts": "2026-12-08T23:49:57.035", "event": "char_read", "label": "second(81)", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "data": "010000000000"}
+{"ts": "2026-12-08T23:49:57.155", "event": "state_cmd", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:49:57.335", "event": "state_cmd", "command": 17, "response": "110000"}
+{"ts": "2026-12-08T23:49:57.485", "event": "state_cmd", "command": 20, "response": "140064648000fa8000fa"}
+{"ts": "2026-12-08T23:49:57.635", "event": "state_cmd", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:49:57.786", "event": "state_cmd", "command": 32, "response": "20000000000000000001c861"}
+{"ts": "2026-12-08T23:49:57.967", "event": "state_cmd", "command": 58, "response": "3a000019"}
+{"ts": "2026-12-08T23:49:58.116", "event": "onoff", "label": "off", "request": "18", "response": "180f"}
+{"ts": "2026-12-08T23:49:58.236", "event": "onoff_state", "after": "off", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:49:58.357", "event": "onoff_state", "after": "off", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:49:58.418", "event": "char_read", "label": "state char after off", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:49:58.836", "event": "onoff", "label": "on brightness=0", "request": "170000000000000000", "response": "1700"}
+{"ts": "2026-12-08T23:49:58.956", "event": "onoff_state", "after": "on brightness=0", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:49:59.078", "event": "onoff_state", "after": "on brightness=0", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:49:59.136", "event": "char_read", "label": "state char after on brightness=0", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:49:59.556", "event": "onoff", "label": "on brightness=50", "request": "170000000032000000", "response": "1700"}
+{"ts": "2026-12-08T23:49:59.678", "event": "onoff_state", "after": "on brightness=50", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:49:59.796", "event": "onoff_state", "after": "on brightness=50", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:49:59.856", "event": "char_read", "label": "state char after on brightness=50", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:50:00.276", "event": "onoff", "label": "on brightness=100", "request": "170000000064000000", "response": "1700"}
+{"ts": "2026-12-08T23:50:00.425", "event": "onoff_state", "after": "on brightness=100", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:50:00.577", "event": "onoff_state", "after": "on brightness=100", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:50:00.636", "event": "char_read", "label": "state char after on brightness=100", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:50:01.055", "event": "onoff", "label": "mirror off (152)", "request": "98", "response": "980f"}
+{"ts": "2026-12-08T23:50:01.175", "event": "onoff_state", "after": "mirror off (152)", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:50:01.296", "event": "onoff_state", "after": "mirror off (152)", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:50:01.356", "event": "char_read", "label": "state char after mirror off (152)", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:50:01.807", "event": "onoff", "label": "mirror on brightness=50 (151)", "request": "970000000032000000", "response": "9700"}
+{"ts": "2026-12-08T23:50:01.928", "event": "onoff_state", "after": "mirror on brightness=50 (151)", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-08T23:50:02.046", "event": "onoff_state", "after": "mirror on brightness=50 (151)", "command": 25, "response": "1900640000000000"}
+{"ts": "2026-12-08T23:50:02.109", "event": "char_read", "label": "state char after mirror on brightness=50 (151)", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-08T23:50:02.525", "event": "onoff", "label": "final off", "request": "18", "response": ""}
+{"ts": "2026-12-08T23:50:02.646", "event": "mode", "label": "get original", "response": "110000"}
+{"ts": "2026-12-08T23:50:02.765", "event": "mode", "label": "set appliance(0)", "response": "1000"}
+{"ts": "2026-12-08T23:50:02.886", "event": "mode", "label": "get after appliance(0)", "response": "110000"}
+{"ts": "2026-12-08T23:50:03.245", "event": "mode", "label": "set dimmable(1)", "response": "1000"}
+{"ts": "2026-12-08T23:50:03.366", "event": "mode", "label": "get after dimmable(1)", "response": "110001"}
+{"ts": "2026-12-08T23:50:03.666", "event": "mode", "label": "restore", "response": ""}
+{"ts": "2026-12-08T23:50:03.818", "event": "clock", "label": "get before", "response": "090007df0616020f1234"}
+{"ts": "2026-12-08T23:50:03.936", "event": "clock", "label": "set", "request": "0807ea0c0803172d1e", "response": "0800"}
+{"ts": "2026-12-08T23:50:05.045", "event": "clock", "label": "get after set", "response": "090007ea0c0803172d1f"}
+{"ts": "2026-12-08T23:50:10.176", "event": "clock", "label": "get after 5s", "response": "090007ea0c0803172d24"}
+{"ts": "2026-12-08T23:50:10.296", "event": "power", "iteration": 0, "response": "20000000000000000001c11c"}
+{"ts": "2026-12-08T23:50:10.926", "event": "power", "iteration": 1, "response": "20000000000000000001c1e9"}
+{"ts": "2026-12-08T23:50:11.526", "event": "power", "iteration": 2, "response": "20000000000000000001c1f0"}
+{"ts": "2026-12-08T23:50:12.034", "event": "disconnected"}

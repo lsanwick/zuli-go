@@ -4,9 +4,10 @@ The Python scripts used to reverse-engineer the plug's BLE protocol,
 migrated from the original `lsanwick/zuli` repository (`tools/`, where they
 were written before the Go implementation existed). The full protocol
 reference they produced lives in the
-[wiki](https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol);
+[wiki](https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol);
 raw session evidence (append-only JSONL logs of every request/response) is
-in `probe_results/<timestamp>-<name>/` in the old repository.
+vendored in this repository under
+[`probe_results/<timestamp>-<name>/`](https://github.com/lsanwick/zuli-go/tree/main/probe_results).
 
 ## Setup
 

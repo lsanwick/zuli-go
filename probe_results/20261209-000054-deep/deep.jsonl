@@ -1,0 +1,33 @@
+{"ts": "2026-12-09T00:01:04.026", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T00:01:04.178", "event": "unsupported_probe", "command": 33, "request": "2100", "response": "210c", "status": 12}
+{"ts": "2026-12-09T00:01:04.387", "event": "unsupported_probe", "command": 34, "request": "2200", "response": "220c", "status": 12}
+{"ts": "2026-12-09T00:01:04.597", "event": "unsupported_probe", "command": 35, "request": "23000000", "response": "230c", "status": 12}
+{"ts": "2026-12-09T00:01:04.837", "event": "unsupported_probe", "command": 50, "request": "3201", "response": "", "status": null}
+{"ts": "2026-12-09T00:01:05.076", "event": "unsupported_probe", "command": 50, "request": "320101", "response": "", "status": null}
+{"ts": "2026-12-09T00:01:05.737", "event": "delayed_read", "command": 50, "response": ""}
+{"ts": "2026-12-09T00:01:05.857", "event": "unsupported_probe", "command": 80, "request": "5000", "response": "500c", "status": 12}
+{"ts": "2026-12-09T00:01:06.097", "event": "unsupported_probe", "command": 80, "request": "5001", "response": "500c", "status": 12}
+{"ts": "2026-12-09T00:01:06.306", "event": "unsupported_probe", "command": 81, "request": "5100", "response": "510c", "status": 12}
+{"ts": "2026-12-09T00:01:06.578", "event": "unsupported_probe", "command": 126, "request": "7e00", "response": "7e0c", "status": 12}
+{"ts": "2026-12-09T00:01:06.787", "event": "unsupported_probe", "command": 127, "request": "7f00", "response": "7f0c", "status": 12}
+{"ts": "2026-12-09T00:01:06.997", "event": "newcmd", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-09T00:01:07.207", "event": "newcmd", "command": 13, "response": "0d0000"}
+{"ts": "2026-12-09T00:01:07.418", "event": "newcmd", "command": 20, "response": "140000648000fa8000fa"}
+{"ts": "2026-12-09T00:01:07.537", "event": "newcmd", "command": 58, "response": "3a000019"}
+{"ts": "2026-12-09T00:01:07.687", "event": "newcmd", "command": 12, "param": 0, "response": "0c00"}
+{"ts": "2026-12-09T00:01:07.897", "event": "newcmd", "command": 12, "param": 1, "response": "0c00"}
+{"ts": "2026-12-09T00:01:08.108", "event": "newcmd", "command": 12, "param": 2, "response": "0c00"}
+{"ts": "2026-12-09T00:01:08.347", "event": "newcmd", "command": 18, "response": "1200"}
+{"ts": "2026-12-09T00:01:08.467", "event": "newcmd", "command": 19, "response": "1300"}
+{"ts": "2026-12-09T00:01:08.616", "event": "newcmd", "command": 59, "response": "3b04"}
+{"ts": "2026-12-09T00:01:08.857", "event": "newcmd", "command": 60, "response": "3c04"}
+{"ts": "2026-12-09T00:01:09.068", "event": "state2", "label": "set dimmable"}
+{"ts": "2026-12-09T00:01:10.210", "event": "state_snapshot", "label": "pre-on (appliance->dimmable)", "flags01": "070000090505640100020564", "state04": "00", "second81": "010000000000", "cmd13": "0d0002", "cmd20": "140000648000fa8000fa", "cmd25": "1900000000000000", "cmd32": "20000000000000000001bf92", "cmd58": "3a04"}
+{"ts": "2026-12-09T00:01:10.327", "event": "state2", "label": "on 100", "request": "170000000064000000", "response": "1700"}
+{"ts": "2026-12-09T00:01:11.587", "event": "state_snapshot", "label": "on-100", "flags01": "070000090505640100020564", "state04": "00", "second81": "010000000000", "cmd13": "0d0002", "cmd20": "140064648000fa8000fa", "cmd25": "1900640000000000", "cmd32": "2000000000000000000191f5", "cmd58": "3a04"}
+{"ts": "2026-12-09T00:01:11.707", "event": "state2", "label": "on 10", "request": "17000000000a000000", "response": "1700"}
+{"ts": "2026-12-09T00:01:12.997", "event": "state_snapshot", "label": "on-10", "flags01": "070000090505640100020564", "state04": "00", "second81": "010000000000", "cmd13": "0d0002", "cmd20": "14000a648000fa8000fa", "cmd25": "19000a0000000000", "cmd32": "20000000000000000001afc2", "cmd58": "3a04"}
+{"ts": "2026-12-09T00:01:13.117", "event": "state2", "label": "off", "request": "18000000", "response": "1800"}
+{"ts": "2026-12-09T00:01:14.468", "event": "state_snapshot", "label": "off", "flags01": "070000090505640100020564", "state04": "00", "second81": "010000000000", "cmd13": "0d0002", "cmd20": "140000648000fa8000fa", "cmd25": "1900000000000000", "cmd32": "20000000000000000001bfbe", "cmd58": "3a04"}
+{"ts": "2026-12-09T00:01:14.587", "event": "state2", "label": "restore appliance"}
+{"ts": "2026-12-09T00:01:14.589", "event": "disconnected"}

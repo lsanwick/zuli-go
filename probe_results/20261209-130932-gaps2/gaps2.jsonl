@@ -1,0 +1,23 @@
+{"ts": "2026-12-09T13:09:34.529", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "rssi": -68, "mfr": {"405": "8cee00000002"}}
+{"ts": "2026-12-09T13:09:36.431", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:09:36.546", "event": "cmd", "label": "read14 before", "request": "14", "response": "140000648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:36.666", "event": "cmd", "label": "attr get", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:36.785", "event": "cmd", "label": "attr set replay", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:09:36.906", "event": "cmd", "label": "attr get after replay", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:37.027", "event": "cmd", "label": "attr set varied[0]=0x32", "request": "15328000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:09:37.149", "event": "cmd", "label": "attr get after vary", "request": "16", "response": "1600328000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:37.299", "event": "cmd", "label": "read14 after vary", "request": "14", "response": "140000328000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:37.415", "event": "cmd", "label": "attr set restore", "request": "15648000fa8000fa", "response": "1500", "note": ""}
+{"ts": "2026-12-09T13:09:37.535", "event": "cmd", "label": "attr get after restore", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T13:09:37.688", "event": "cmd", "label": "mode appliance", "request": "1000", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:09:37.806", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:09:40.889", "event": "adv_phase", "label": "appl-off", "frames": 0, "unique": []}
+{"ts": "2026-12-09T13:09:41.016", "event": "cmd", "label": "on100", "request": "170000000064000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:09:44.083", "event": "adv_phase", "label": "appl-on100", "frames": 0, "unique": []}
+{"ts": "2026-12-09T13:09:44.198", "event": "cmd", "label": "mode dimmable", "request": "1001", "response": "1000", "note": ""}
+{"ts": "2026-12-09T13:09:47.293", "event": "adv_phase", "label": "dimm-on100", "frames": 0, "unique": []}
+{"ts": "2026-12-09T13:09:47.408", "event": "cmd", "label": "on50", "request": "170000000032000000", "response": "1700", "note": ""}
+{"ts": "2026-12-09T13:09:50.513", "event": "adv_phase", "label": "dimm-on50", "frames": 0, "unique": []}
+{"ts": "2026-12-09T13:09:50.675", "event": "cmd", "label": "off", "request": "18000000", "response": "1800", "note": ""}
+{"ts": "2026-12-09T13:09:53.761", "event": "adv_phase", "label": "dimm-off", "frames": 0, "unique": []}
+{"ts": "2026-12-09T13:09:53.773", "event": "disconnected"}

@@ -1,0 +1,8 @@
+{"ts": "2026-12-09T13:12:14.166", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "rssi": -70, "mfr": {"405": "8cee00000002"}}
+{"ts": "2026-12-09T13:12:15.698", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T13:12:15.818", "event": "cmd", "label": "pre-write state", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T13:12:15.877", "event": "char_write", "label": "writeonly2 01 (reboot?)", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "data": "01"}
+{"ts": "2026-12-09T13:12:18.880", "event": "cmd_error", "label": "post-write version", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T13:12:20.828", "event": "reconnect", "result": "ok"}
+{"ts": "2026-12-09T13:12:20.978", "event": "cmd", "label": "post-reboot version", "response": "060001000905000564"}
+{"ts": "2026-12-09T13:12:20.980", "event": "disconnected"}

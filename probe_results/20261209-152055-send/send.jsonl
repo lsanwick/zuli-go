@@ -1,0 +1,3 @@
+{"ts": "2026-12-09T15:20:59.017", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T15:20:59.170", "event": "send", "request": "35b43c", "response": "3500", "iteration": 0}
+{"ts": "2026-12-09T15:20:59.222", "event": "disconnected"}

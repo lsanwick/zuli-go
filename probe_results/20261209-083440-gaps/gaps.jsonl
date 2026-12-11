@@ -1,0 +1,70 @@
+{"ts": "2026-12-09T08:34:44.193", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF"}
+{"ts": "2026-12-09T08:34:44.314", "event": "cmd", "label": "info before", "request": "3000", "response": "3000000a00ffff", "note": ""}
+{"ts": "2026-12-09T08:34:44.434", "event": "cmd", "label": "add on@07:30 all-days", "request": "3300010000071e007f0100", "response": "3300", "note": "zcs.py format, 11 bytes"}
+{"ts": "2026-12-09T08:34:44.554", "event": "cmd", "label": "info after add", "request": "3000", "response": "3000010a003dd9", "note": ""}
+{"ts": "2026-12-09T08:34:44.676", "event": "cmd", "label": "get schedule idx 0", "request": "3100", "response": "310600000000000000000000", "note": ""}
+{"ts": "2026-12-09T08:34:44.795", "event": "cmd", "label": "get schedule idx 1", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T08:34:44.946", "event": "cmd", "label": "get schedule idx 2", "request": "3102", "response": "310600000000000000000000", "note": ""}
+{"ts": "2026-12-09T08:34:45.094", "event": "cmd", "label": "add off@22:15 all-days", "request": "3300020000160f007f0100", "response": "3300", "note": ""}
+{"ts": "2026-12-09T08:34:45.214", "event": "cmd", "label": "info after 2nd add", "request": "3000", "response": "3000020a00884e", "note": ""}
+{"ts": "2026-12-09T08:34:45.333", "event": "cmd", "label": "get schedule idx 1", "request": "3101", "response": "310000010000071e007f0100", "note": ""}
+{"ts": "2026-12-09T08:34:45.483", "event": "cmd", "label": "get schedule idx 2", "request": "3102", "response": "310000020000160f007f0100", "note": ""}
+{"ts": "2026-12-09T08:34:45.635", "event": "cmd", "label": "enable 3200", "request": "3200", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:45.933", "event": "cmd", "label": "enable 3201", "request": "3201", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:46.233", "event": "cmd", "label": "enable 320001", "request": "320001", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:46.533", "event": "cmd", "label": "enable 320101", "request": "320101", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:46.834", "event": "cmd", "label": "enable 320000", "request": "320000", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:47.133", "event": "cmd", "label": "enable 320100", "request": "320100", "response": "", "note": ""}
+{"ts": "2026-12-09T08:34:47.433", "event": "cmd", "label": "remove on", "request": "340000010000071e007f", "response": "340f", "note": "9 bytes, zcs.py form"}
+{"ts": "2026-12-09T08:34:47.554", "event": "cmd", "label": "remove off", "request": "340000020000160f007f", "response": "340f", "note": "9 bytes, zcs.py form"}
+{"ts": "2026-12-09T08:34:47.676", "event": "cmd", "label": "info after removes", "request": "3000", "response": "3000020a00884e", "note": ""}
+{"ts": "2026-12-09T08:34:47.825", "event": "cmd", "label": "remove-all", "request": "35b43c", "response": "3500", "note": "confirm 46140, device started empty"}
+{"ts": "2026-12-09T08:34:47.945", "event": "cmd", "label": "info after remove-all", "request": "3000", "response": "3000000a000000", "note": ""}
+{"ts": "2026-12-09T08:34:48.064", "event": "cmd", "label": "attr get (1 byte)", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.183", "event": "cmd", "label": "attr get param 0", "request": "1600", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.334", "event": "cmd", "label": "attr get param 1", "request": "1601", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.453", "event": "cmd", "label": "attr get param 2", "request": "1602", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.575", "event": "cmd", "label": "attr get param 3", "request": "1603", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.695", "event": "cmd", "label": "attr get for replay", "request": "16", "response": "1600648000fa8000fa", "note": ""}
+{"ts": "2026-12-09T08:34:48.814", "event": "cmd", "label": "cmd50 32 long-timeout", "request": "32", "response": ""}
+{"ts": "2026-12-09T08:34:49.295", "event": "cmd", "label": "cmd50 3200 long-timeout", "request": "3200", "response": ""}
+{"ts": "2026-12-09T08:34:49.744", "event": "cmd", "label": "cmd50 32000000 long-timeout", "request": "32000000", "response": "3206"}
+{"ts": "2026-12-09T08:34:50.164", "event": "cmd", "label": "cmd19 last=0", "request": "130000000000", "response": "130f", "note": ""}
+{"ts": "2026-12-09T08:34:50.374", "event": "cmd", "label": "cmd19 last=1", "request": "130000000001", "response": "130f", "note": ""}
+{"ts": "2026-12-09T08:34:50.584", "event": "cmd", "label": "cmd19 last=2", "request": "130000000002", "response": "130f", "note": ""}
+{"ts": "2026-12-09T08:34:50.793", "event": "cmd", "label": "cmd12 param 0", "request": "0c00", "response": "0c00", "note": ""}
+{"ts": "2026-12-09T08:34:50.914", "event": "cmd", "label": "cmd12 param 1", "request": "0c01", "response": "0c00", "note": ""}
+{"ts": "2026-12-09T08:34:51.034", "event": "cmd", "label": "cmd12 param 2", "request": "0c02", "response": "0c00", "note": ""}
+{"ts": "2026-12-09T08:34:51.183", "event": "cmd", "label": "cmd58 param 0", "request": "3a00", "response": "3a04", "note": ""}
+{"ts": "2026-12-09T08:34:51.303", "event": "cmd", "label": "cmd58 param 1", "request": "3a01", "response": "3a04", "note": ""}
+{"ts": "2026-12-09T08:34:51.454", "event": "cmd", "label": "cmd58 param 2", "request": "3a02", "response": "3a04", "note": ""}
+{"ts": "2026-12-09T08:34:51.604", "event": "cmd", "label": "version read", "request": "0600", "response": "060001000905000564", "note": ""}
+{"ts": "2026-12-09T08:34:51.723", "event": "cmd", "label": "flags read", "request": "07", "response": "070000000003", "note": ""}
+{"ts": "2026-12-09T08:34:51.844", "event": "cmd", "label": "network get", "request": "0b", "response": "0b008aca2bce8cee", "note": ""}
+{"ts": "2026-12-09T08:34:51.964", "event": "cmd", "label": "clock get", "request": "09", "response": "090007df061602171e20", "note": ""}
+{"ts": "2026-12-09T08:34:52.086", "event": "cmd", "label": "state cmd 13", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T08:34:52.204", "event": "cmd", "label": "read cmd 25", "request": "19", "response": "1900000000000000", "note": ""}
+{"ts": "2026-12-09T08:34:52.264", "event": "char_read", "label": "flags before", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564"}
+{"ts": "2026-12-09T08:34:52.325", "event": "char_write_error", "label": "flags write-back", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564", "error": "Failed to write characteristic 13: Error Domain=CBATTErrorDomain Code=3 \"Writing is not permitted.\" UserInfo={NSLocalizedDescription=Writing is not permitted.}"}
+{"ts": "2026-12-09T08:34:52.384", "event": "char_read", "label": "flags after write-back", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564"}
+{"ts": "2026-12-09T08:34:52.444", "event": "char_write_error", "label": "flags varied[0]=0", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "000000090505640100020564", "error": "Failed to write characteristic 13: Error Domain=CBATTErrorDomain Code=3 \"Writing is not permitted.\" UserInfo={NSLocalizedDescription=Writing is not permitted.}"}
+{"ts": "2026-12-09T08:34:52.504", "event": "char_read", "label": "flags after vary", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564"}
+{"ts": "2026-12-09T08:34:52.564", "event": "char_write_error", "label": "flags restore", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564", "error": "Failed to write characteristic 13: Error Domain=CBATTErrorDomain Code=3 \"Writing is not permitted.\" UserInfo={NSLocalizedDescription=Writing is not permitted.}"}
+{"ts": "2026-12-09T08:34:52.623", "event": "char_write", "label": "writeonly 00", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "data": "00"}
+{"ts": "2026-12-09T08:34:52.923", "event": "cmd", "label": "state after writeonly 00", "request": "0d", "response": "0d0002", "note": ""}
+{"ts": "2026-12-09T08:34:52.984", "event": "char_write", "label": "writeonly 01", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "data": "01"}
+{"ts": "2026-12-09T08:34:53.186", "event": "cmd_error", "label": "state after writeonly 01", "request": "0d", "error": "Service Discovery has not been performed yet", "note": ""}
+{"ts": "2026-12-09T08:34:53.187", "event": "char_write_error", "label": "writeonly 18", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "data": "18", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T08:34:53.187", "event": "char_read_error", "label": "second before", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T08:34:53.187", "event": "char_read_error", "label": "state char", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T08:34:53.187", "event": "char_write_error", "label": "state write 00", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T08:34:53.187", "event": "char_read_error", "label": "state char after write", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "error": "Service Discovery has not been performed yet"}
+{"ts": "2026-12-09T08:34:55.723", "event": "adv_phase", "label": "initial", "frames": 0, "unique": []}
+{"ts": "2026-12-09T08:34:55.729", "event": "cmd_error", "label": "off before adv", "request": "18", "error": "Service Discovery has not been performed yet", "note": ""}
+{"ts": "2026-12-09T08:34:58.267", "event": "adv_phase", "label": "after OFF", "frames": 6, "unique": [{"rssi": -74, "mfr": {"405": "8cee00010002"}, "svc": ["8aca2bce-bb13-4e77-8160-18552daf06e1"]}]}
+{"ts": "2026-12-09T08:34:58.268", "event": "cmd_error", "label": "on 50 before adv", "request": "170000000032000000", "error": "Service Discovery has not been performed yet", "note": ""}
+{"ts": "2026-12-09T08:35:00.801", "event": "adv_phase", "label": "after ON@50", "frames": 3, "unique": [{"rssi": -74, "mfr": {"405": "8cee00010002"}, "svc": ["8aca2bce-bb13-4e77-8160-18552daf06e1"]}]}
+{"ts": "2026-12-09T08:35:00.803", "event": "cmd_error", "label": "on 100 before adv", "request": "170000000064000000", "error": "Service Discovery has not been performed yet", "note": ""}
+{"ts": "2026-12-09T08:35:03.340", "event": "adv_phase", "label": "after ON@100", "frames": 7, "unique": [{"rssi": -68, "mfr": {"405": "8cee00010002"}, "svc": ["8aca2bce-bb13-4e77-8160-18552daf06e1"]}]}
+{"ts": "2026-12-09T08:35:03.342", "event": "cmd_error", "label": "off end", "request": "18", "error": "Service Discovery has not been performed yet", "note": ""}
+{"ts": "2026-12-09T08:35:03.342", "event": "disconnected"}

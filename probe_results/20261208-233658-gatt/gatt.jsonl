@@ -1,0 +1,30 @@
+{"ts": "2026-12-08T23:37:00.562", "event": "found", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "name": "Zuli Smartplug", "rssi": -72, "service_uuids": ["8aca2bce-bb13-4e77-8160-18552daf06e1"], "manufacturer_data": {"405": "8cee64090000"}}
+{"ts": "2026-12-08T23:37:02.849", "event": "connected", "address": "11FB4A60-3732-C269-9719-C3D0C34291AF", "mtu": 23}
+{"ts": "2026-12-08T23:37:02.850", "event": "gatt_root", "service_count": 2}
+{"ts": "2026-12-08T23:37:02.850", "event": "service", "uuid": "ffffff00-bb13-4e77-8160-18552daf06e1", "characteristics": 5, "description": "Unknown"}
+{"ts": "2026-12-08T23:37:02.850", "event": "characteristic", "service": "ffffff00-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 13}
+{"ts": "2026-12-08T23:37:02.908", "event": "char_read", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "data": "070000090505640100020564", "length": 12}
+{"ts": "2026-12-08T23:37:02.908", "event": "char_writable", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:02.908", "event": "characteristic", "service": "ffffff00-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 15}
+{"ts": "2026-12-08T23:37:02.968", "event": "char_read_error", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "error": "Failed to read characteristic 15: Error Domain=CBATTErrorDomain Code=2 \"Reading is not permitted.\" UserInfo={NSLocalizedDescription=Reading is not permitted.}"}
+{"ts": "2026-12-08T23:37:02.970", "event": "char_writable", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:02.971", "event": "characteristic", "service": "ffffff00-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff03-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 17}
+{"ts": "2026-12-08T23:37:03.030", "event": "char_read", "uuid": "ffffff03-bb13-4e77-8160-18552daf06e1", "data": "", "length": 0}
+{"ts": "2026-12-08T23:37:03.030", "event": "char_writable", "uuid": "ffffff03-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:03.030", "event": "characteristic", "service": "ffffff00-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 19}
+{"ts": "2026-12-08T23:37:03.087", "event": "char_read", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "data": "00", "length": 1}
+{"ts": "2026-12-08T23:37:03.087", "event": "char_writable", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:03.087", "event": "characteristic", "service": "ffffff00-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 21}
+{"ts": "2026-12-08T23:37:03.148", "event": "char_read", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1", "data": "5a53503130313030413135313032363430323732", "length": 20}
+{"ts": "2026-12-08T23:37:03.148", "event": "char_writable", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:03.148", "event": "service", "uuid": "ffffff80-bb13-4e77-8160-18552daf06e1", "characteristics": 1, "description": "Unknown"}
+{"ts": "2026-12-08T23:37:03.148", "event": "characteristic", "service": "ffffff80-bb13-4e77-8160-18552daf06e1", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "properties": ["write", "read"], "handle": 24}
+{"ts": "2026-12-08T23:37:03.207", "event": "char_read", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "data": "010000000000", "length": 6}
+{"ts": "2026-12-08T23:37:03.207", "event": "char_writable", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1"}
+{"ts": "2026-12-08T23:37:03.207", "event": "descriptor_error", "uuid": "ffffff01-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.207", "event": "descriptor_error", "uuid": "ffffff02-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.208", "event": "descriptor_error", "uuid": "ffffff03-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.208", "event": "descriptor_error", "uuid": "ffffff04-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.208", "event": "descriptor_error", "uuid": "ffffff09-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.208", "event": "descriptor_error", "uuid": "ffffff81-bb13-4e77-8160-18552daf06e1", "error": "'BleakClient' object has no attribute 'get_descriptors'"}
+{"ts": "2026-12-08T23:37:03.208", "event": "disconnected"}
