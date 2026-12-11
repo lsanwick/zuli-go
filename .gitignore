@@ -1,0 +1,11 @@
+# Web build artifacts
+web/node_modules/
+web/dist/
+
+# Embedded UI output; regenerate with: cd web && pnpm build:go
+cmd/zuliserver/webui/*
+!cmd/zuliserver/webui/README.txt
+
+# Test binary, build output
+/zuliserver
+*.test

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* Grape accent for hand-rolled UI bits (e.g. SignalBars). Matches the
+   Mantine primary color family; Mantine components pick their own shades
+   from primaryColor in main.tsx. */
+@theme {
+  --color-grape-400: #c084fc;
+  --color-grape-500: #a855f7;
+}

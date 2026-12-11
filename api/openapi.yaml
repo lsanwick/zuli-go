@@ -1,0 +1,779 @@
+openapi: "3.0.3"
+info:
+  title: Zuli Server API
+  description: |
+    REST API for controlling Zuli BLE smart plugs from the web UI (and from
+    phones on the same network / Tailscale). The server owns the single BLE
+    connection to the currently selected plug; scans run in the background.
+  version: "1.0.0"
+
+servers:
+  - url: /
+    description: same origin as the UI
+
+paths:
+  /api/state:
+    get:
+      summary: Full app state
+      description: Current plug roster plus the live snapshot of the connected plug.
+      operationId: getState
+      responses:
+        "200":
+          description: State document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+
+  /api/events:
+    get:
+      summary: Live event stream (SSE)
+      description: |
+        Server-Sent Events stream. Each event's `data` is a State document,
+        pushed whenever the roster or the connected snapshot changes
+        (scan sightings, connect/disconnect, on/off, refresh, sync).
+      operationId: getEvents
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/State"
+
+  /api/auto:
+    put:
+      summary: Toggle auto mode
+      description: |
+        When enabled, the server keeps itself live unattended: it scans for
+        known plugs, auto-connects to a recently seen one, syncs its
+        configuration to the stored desired state, and refreshes live
+        telemetry periodically. Manual disconnect turns auto mode off;
+        re-enable it here. Status is reported as `auto_note` in the State
+        document.
+      operationId: setAuto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+
+  /api/plugs/{key}/connect:
+    post:
+      summary: Connect to a plug
+      description: |
+        Scans for and connects the named plug, learns its serial (migrating
+        its registry entry), and reads its initial state. Fails if another
+        plug is already connected — disconnect first.
+      operationId: connectPlug
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/disconnect:
+    post:
+      summary: Disconnect the connected plug
+      operationId: disconnectPlug
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/on:
+    post:
+      summary: Turn the plug on
+      operationId: plugOn
+      parameters:
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                brightness:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  description: Brightness for this turn-on. Defaults to the configured brightness.
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/off:
+    post:
+      summary: Turn the plug off
+      operationId: plugOff
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/power:
+    post:
+      summary: Turn the plug on or off, connecting if needed
+      description: |
+        Drives the UI's per-plug switch. A connected plug is toggled in
+        place; a disconnected one is connected, toggled, then disconnected.
+        Auto mode is turned off, as with other manual power actions.
+      operationId: plugPower
+      parameters:
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                on:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/refresh:
+    post:
+      summary: Re-read live state
+      description: Reads on/off, brightness, mode, firmware version and power telemetry.
+      operationId: plugRefresh
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/device-schedules:
+    get:
+      summary: Schedules currently stored on the plug
+      operationId: plugDeviceSchedules
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Wire-format schedule records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  schedules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeviceSchedule"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/desired:
+    get:
+      summary: Stored desired state
+      description: >-
+        The app-side DesiredState for the plug's serial. If nothing is
+        stored yet, returns the default state with `stored: false`.
+      operationId: getDesired
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Desired state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    $ref: "#/components/schemas/DesiredState"
+                  stored:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      summary: Replace the stored desired state
+      description: Persists immediately; push to the plug with sync.
+      operationId: putDesired
+      parameters:
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesiredState"
+      responses:
+        "200":
+          description: Stored state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    $ref: "#/components/schemas/DesiredState"
+                  stored:
+                    type: boolean
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/sync:
+    post:
+      summary: Sync plug to desired state
+      description: |
+        Reconciles schedules, clock and configured brightness against the
+        stored desired state and repairs any drift. Idempotent.
+      operationId: plugSync
+      parameters:
+        - $ref: "#/components/parameters/key"
+      responses:
+        "200":
+          description: Updated state plus sync report
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/State"
+                  - type: object
+                    properties:
+                      sync:
+                        $ref: "#/components/schemas/SyncReport"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/name:
+    put:
+      summary: Rename a plug
+      operationId: renamePlug
+      parameters:
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/groups:
+    get:
+      summary: List groups
+      operationId: listGroups
+      responses:
+        "200":
+          description: All groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Group"
+    post:
+      summary: Create a group
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+      responses:
+        "200":
+          description: Created group and updated state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  group:
+                    $ref: "#/components/schemas/Group"
+                  state:
+                    $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/groups/{name}:
+    delete:
+      summary: Delete a group
+      description: Member plugs keep their stored desired state.
+      operationId: deleteGroup
+      parameters:
+        - $ref: "#/components/parameters/groupName"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/groups/{name}/schedules:
+    put:
+      summary: Replace a group's schedule list and push it to members
+      description: >-
+        Updates the stored desired state of every member to exactly these
+        schedules. Connected members are synced in place; disconnected
+        members are connected, synced, then disconnected — one at a time.
+        Auto mode is turned off.
+      operationId: putGroupSchedules
+      parameters:
+        - $ref: "#/components/parameters/groupName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schedules]
+              properties:
+                schedules:
+                  type: array
+                  maxItems: 10
+                  items:
+                    $ref: "#/components/schemas/Schedule"
+      responses:
+        "200":
+          description: Per-member results and updated state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupResult"
+                  state:
+                    $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/groups/{name}/on:
+    post:
+      summary: Turn every member on
+      description: >-
+        Connected members are switched on in place; disconnected members
+        are connected, switched on, then disconnected — one at a time.
+        Auto mode is turned off.
+      operationId: groupPowerOn
+      parameters:
+        - $ref: "#/components/parameters/groupName"
+      responses:
+        "200":
+          description: Per-member results and updated state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupResult"
+                  state:
+                    $ref: "#/components/schemas/State"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/groups/{name}/off:
+    post:
+      summary: Turn every member off
+      description: Like /on, but switches every member off.
+      operationId: groupPowerOff
+      parameters:
+        - $ref: "#/components/parameters/groupName"
+      responses:
+        "200":
+          description: Per-member results and updated state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupResult"
+                  state:
+                    $ref: "#/components/schemas/State"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/plugs/{key}/group:
+    put:
+      summary: Assign a plug to a group, or remove it from its group
+      description: >-
+        One group per plug: assigning moves the plug out of any previous
+        group. On assignment the plug immediately receives the group's
+        schedules in its stored desired state (synced now if connected).
+        Send {"group": null} or {"group": ""} to remove the plug.
+      operationId: setPlugGroup
+      parameters:
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                group:
+                  type: string
+                  nullable: true
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+components:
+  parameters:
+    key:
+      name: key
+      in: path
+      required: true
+      description: Registry key — the plug's serial once known, else its BLE address.
+      schema:
+        type: string
+    groupName:
+      name: name
+      in: path
+      required: true
+      description: Group name (case-sensitive).
+      schema:
+        type: string
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    State:
+      type: object
+      properties:
+        plugs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Plug"
+        snapshot:
+          $ref: "#/components/schemas/Snapshot"
+        auto:
+          type: boolean
+          description: Auto mode — the server maintains the live connection unattended.
+        auto_note:
+          type: string
+          description: Human-readable status of the auto loop (connecting, syncing, live, …).
+
+    Group:
+      type: object
+      description: A named set of plugs sharing one schedule list. The group is the source of truth for member schedules.
+      properties:
+        name:
+          type: string
+        members:
+          type: array
+          description: Registry keys of member plugs (one group per plug).
+          items:
+            type: string
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/Schedule"
+        updated_at:
+          type: string
+          format: date-time
+
+    GroupResult:
+      type: object
+      description: Per-member outcome of a group operation.
+      properties:
+        member:
+          type: string
+          description: Registry key of the member plug.
+        name:
+          type: string
+          description: Display name of the member plug.
+        ok:
+          type: boolean
+        error:
+          type: string
+
+    Plug:
+      type: object
+      properties:
+        key:
+          type: string
+          description: Serial once known, else BLE address.
+        name:
+          type: string
+        serial:
+          type: string
+        addr:
+          type: string
+        last_seen:
+          type: string
+          format: date-time
+        connected:
+          type: boolean
+          description: True for the plug this server is currently connected to.
+        rssi:
+          type: integer
+          description: RSSI of the latest scan sighting (may be stale).
+        advertised:
+          type: boolean
+          description: True if the latest scan sighting carried brightness data.
+        power:
+          type: boolean
+          nullable: true
+          description: Last known on/off state; null until the plug has been connected or toggled at least once.
+
+    Snapshot:
+      type: object
+      description: Live state of the connected plug; zero values when disconnected.
+      properties:
+        connected:
+          type: boolean
+        key:
+          type: string
+        name:
+          type: string
+        serial:
+          type: string
+        on:
+          type: boolean
+        brightness:
+          type: integer
+        mode:
+          type: integer
+          description: Device mode byte (manual or appliance).
+        version:
+          type: string
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceSchedule"
+          description: Configuration cached from the device; empty until read.
+        config_brightness:
+          type: integer
+          nullable: true
+          description: Configured brightness on the plug (what a plain ON uses); null until read.
+        clock:
+          type: string
+          format: date-time
+          description: Device clock as last read (local time); absent until read.
+        power:
+          $ref: "#/components/schemas/Power"
+        last_sync:
+          $ref: "#/components/schemas/SyncReport"
+        last_error:
+          type: string
+        scanning:
+          type: boolean
+          description: True while a background scan window is running.
+        diverged:
+          type: boolean
+          description: >-
+            True when the stored desired state differs from what is on the
+            plug (schedules, configured brightness or clock drift beyond
+            tolerance). Unknown device configuration counts as diverged.
+            False while disconnected.
+
+    DeviceSchedule:
+      type: object
+      description: On-wire schedule record. Weekdays is a Sunday-first bitmask (0x7f = every day).
+      properties:
+        action:
+          type: integer
+          enum: [1, 2]
+          description: 1 = on, 2 = off
+        hour:
+          type: integer
+        minute:
+          type: integer
+        second:
+          type: integer
+        weekdays:
+          type: integer
+        enabled:
+          type: boolean
+        schedule_id:
+          type: integer
+
+    DesiredState:
+      type: object
+      properties:
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/Schedule"
+        brightness:
+          type: integer
+          minimum: 0
+          maximum: 100
+        clock_sync:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+
+    Schedule:
+      type: object
+      required: [action, hour, minute, second, weekdays, enabled]
+      properties:
+        action:
+          type: string
+          enum: [on, off]
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 59
+        second:
+          type: integer
+          minimum: 0
+          maximum: 59
+        weekdays:
+          type: array
+          minItems: 7
+          maxItems: 7
+          description: Monday-first booleans (index 0 = Monday).
+          items:
+            type: boolean
+        enabled:
+          type: boolean
+
+    Power:
+      type: object
+      properties:
+        current_ma:
+          type: integer
+        power_mw:
+          type: integer
+        pf_milli:
+          type: integer
+
+    SyncReport:
+      type: object
+      properties:
+        schedules_added:
+          type: array
+          items:
+            type: string
+        schedules_removed:
+          type: array
+          items:
+            type: string
+        clock_set:
+          type: boolean
+        brightness_set:
+          type: integer
+          description: "-1 if unchanged, else the brightness value written."
