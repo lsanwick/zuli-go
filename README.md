@@ -43,18 +43,44 @@ go build ./cmd/...
 ./zuliserver                 # http://localhost:8737
 ```
 
-### Cross-compiling for Linux (e.g. Raspberry Pi 3)
+### Running on a Raspberry Pi (Linux raw-HCI backend)
+
+Cross-compile on the dev machine (the Pi 3 is a 64-bit kernel, so use arm64):
 
 ```sh
-GOOS=linux GOARCH=arm GOARM=7 go build -o zuliserver-pi ./cmd/zuliserver
+cd web && pnpm build:go && cd ..   # embed the UI into cmd/zuliserver/webui/
+GOOS=linux GOARCH=arm64 go build -o zulictl ./cmd/zulictl
+GOOS=linux GOARCH=arm64 go build -o zuliserver ./cmd/zuliserver
 ```
 
 The BLE layer is platform-split (`zuli/backend_*.go`): macOS uses
 CoreBluetooth; Linux uses go-ble's raw HCI socket backend, which talks
-directly to the controller — on the Pi that means running as root (or with
-`CAP_NET_RAW`) and freeing the adapter from `bluetoothd` (e.g. stop
-`bluetooth.service`, or use a second adapter via `hciX`). The UI assets are
-embedded at build time, so the Pi needs nothing but the binary.
+directly to the controller. On the Pi, set it up once:
+
+```sh
+sudo systemctl disable --now bluetooth.service   # free hci0 from bluetoothd
+sudo rfkill unblock bluetooth
+# per binary (one file per setcap invocation; multi-file fails):
+sudo setcap cap_net_raw,cap_net_admin+ep ~/zulictl
+sudo setcap cap_net_raw,cap_net_admin+ep ~/zuliserver
+```
+
+Notes learned the hard way:
+
+- The HCI user channel is exclusive: exactly one BLE client process per
+  adapter. Never run zulictl/zuliserver/zuliscan concurrently, and stop
+  bluetoothd or the socket init fails with `EBUSY`.
+- `scp`ing over an existing binary drops its file caps (new inode) — always
+  re-run `setcap` after every copy.
+- `getcap` is not installed on Raspberry Pi OS by default; verify caps with
+  `python3 -c "import os; print(os.getxattr('zuliserver','security.capability').hex())"`.
+- Kill a running server before copying its binary over, or `scp` fails.
+- The plug fills the command-pipe response asynchronously; the library polls
+  briefly, and connect retries a few times because the Pi 3 controller
+  intermittently drops the link during GATT discovery.
+
+The UI assets are embedded at build time, so the Pi needs nothing but the
+binary.
 
 The UI lists discovered plugs with a power switch and signal bars, manages
 groups (shared schedules pushed to members), and shows per-plug desired config
