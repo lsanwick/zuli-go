@@ -9,3 +9,6 @@ cmd/zuliserver/webui/*
 # Test binary, build output
 /zuliserver
 *.test
+
+# Local clone of the GitHub wiki (published at github.com/lsanwick/zuli-go/wiki)
+/.wiki/
