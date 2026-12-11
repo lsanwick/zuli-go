@@ -61,11 +61,6 @@ export default function DesiredEditor({ plugKey, busy, run, diverged }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Text size="sm" c="dimmed">
-        The plug forgets schedules on power loss, so this is the source of
-        truth. Save &amp; sync pushes it to the plug.
-      </Text>
-
       <div
         className={`rounded-lg border p-2 text-sm ${
           dirty || diverged
@@ -82,7 +77,7 @@ export default function DesiredEditor({ plugKey, busy, run, diverged }: Props) {
 
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Schedules ({desired.schedules.length})
+          Schedules
         </h3>
         <ScheduleEditor
           schedules={desired.schedules}
