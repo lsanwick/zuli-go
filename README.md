@@ -5,11 +5,12 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
 
 ## What's here
 
-- **`zuli-go` package** (repo root) — BLE discovery, connection, and control
+- **`zuli/` package** — BLE discovery, connection, and control
   of Zuli plugs: read/write power and brightness, schedules, brightness
   config, and a plug clock. `DiscoverProfile` figures out which characteristics
-  the plug exposes; `fake_adv_test.go` covers protocol encoding without
-  hardware.
+  the plug exposes; protocol encoding is covered by tests without hardware.
+  The protocol itself is documented in the
+  [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol).
 - **`internal/hub`** — a live supervisor: background scanning, auto-connect to
   known plugs, config sync, periodic telemetry refresh, and SSE fan-out of the
   full state document.
@@ -19,6 +20,9 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
 - **`cmd/zulictl`** — CLI for connect/disconnect, power, schedules, sync.
 - **`cmd/zuliscan`** — advertising scanner / debug helper.
 - **`cmd/zulitui`** — terminal UI for hands-on control.
+- **`cmd/advdebug`** — macOS-only helper: prints every BLE advertisement.
+- **`probe/`** — the Python/bleak scripts used to reverse-engineer the
+  protocol (see [`probe/README.md`](probe/README.md)).
 - **`web/`** — React + Vite + TypeScript + Tailwind 4 + Mantine frontend
   (mobile-first; embedded into `zuliserver` via `go:embed`).
 
@@ -57,5 +61,4 @@ The REST contract lives in [`api/openapi.yaml`](api/openapi.yaml).
 
 ## License
 
-MIT — see the upstream project's terms for the Zuli protocol notes in
-`docs/`.
+MIT. Protocol notes: [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE%E2%80%90Protocol).

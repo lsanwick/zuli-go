@@ -8,7 +8,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 // GroupResult is the per-member outcome of a group operation.

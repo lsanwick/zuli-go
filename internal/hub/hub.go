@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 // region is a clickable rectangle recorded during rendering.

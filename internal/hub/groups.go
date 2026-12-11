@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 // Group is the JSON view of a plug group.

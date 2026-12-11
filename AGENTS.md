@@ -10,10 +10,13 @@
 
 ## Project layout
 
-- Root is the Golang module `github.com/lsanwick/zuli-go`: BLE library for
-  Zuli smart plugs, `internal/hub` (scan/connect/sync/SSE), `cmd/zuliserver`
+- Root is the Golang module `github.com/lsanwick/zuli-go`: `zuli/` is the
+  BLE library for Zuli smart plugs (import `github.com/lsanwick/zuli-go/zuli`),
+  `internal/hub` (scan/connect/sync/SSE), `cmd/zuliserver`
   (REST API + embedded React UI, single binary), plus CLIs (`zulictl`,
-  `zuliscan`, `zulitui`) under `cmd/`.
+  `zuliscan`, `zulitui`, `advdebug`) under `cmd/`.
+- `probe/` — Python/bleak scripts used to reverse-engineer the protocol
+  (see `probe/README.md`); protocol reference lives in the repo wiki.
 - `web/` — React + Vite + TypeScript + Tailwind 4 + Mantine frontend.
   Commands run from `web/`: `pnpm lint` (oxlint), `pnpm test` (vitest),
   `pnpm build:go` (builds UI into `cmd/zuliserver/webui/`; built assets are

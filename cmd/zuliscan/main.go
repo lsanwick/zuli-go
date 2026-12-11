@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 func main() {

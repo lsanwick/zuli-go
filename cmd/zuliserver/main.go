@@ -22,7 +22,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/lsanwick/zuli-go"
+	"github.com/lsanwick/zuli-go/zuli"
 	"github.com/lsanwick/zuli-go/internal/hub"
 )
 
