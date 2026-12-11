@@ -51,6 +51,7 @@ func ScanAll(ctx context.Context, opts *ScanOptions) ([]ScannedDevice, error) {
 	case <-done:
 	case <-sctx.Done():
 		// Window elapsed (or ctx cancelled): return what we saw.
+		<-done
 	}
 
 	out := make([]ScannedDevice, 0, len(byAddr))

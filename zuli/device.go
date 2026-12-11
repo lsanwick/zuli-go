@@ -60,9 +60,11 @@ func Scan(ctx context.Context, opts *ScanOptions) (ble.Advertisement, error) {
 	sctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
 	found := make(chan ble.Advertisement, 1)
+	done := make(chan struct{})
 	scanCtx, stop := context.WithCancel(sctx)
-	defer stop()
+	defer func() { stop(); <-done }()
 	go func() {
+		defer close(done)
 		_ = ble.Scan(scanCtx, false, func(a ble.Advertisement) {
 			if isZuli(a) {
 				select {
@@ -89,28 +91,49 @@ func Connect(ctx context.Context, opts *ScanOptions) (*Device, error) {
 	if err != nil {
 		return nil, err
 	}
+	// On linux this returns the same shared device Scan already used (one
+	// exclusive HCI socket per process); on darwin it creates a fresh one.
 	d, err := newDevice()
 	if err != nil {
 		return nil, fmt.Errorf("zuli: bluetooth init: %w", err)
 	}
 	ble.SetDefaultDevice(d)
-	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	client, err := ble.Dial(cctx, adv.Addr())
-	if err != nil {
-		return nil, fmt.Errorf("zuli: connect: %w", err)
-	}
-	z := &Device{
-		client: client,
-	}
+	z := &Device{}
 	z.lastAdv = DecodeAdvertisement(adv)
 
-	// Discover the GATT profile and bind known characteristics.
-	profile, err := client.DiscoverProfile(true)
-	if err != nil {
+	// The link can drop right after the connection is established, during
+	// GATT profile discovery (observed intermittently on the linux HCI
+	// backend). Retry the whole dial+discover step a few times before
+	// giving up; a fresh scan is only needed if every attempt fails.
+	var profile *ble.Profile
+	var client ble.Client
+	var profileErr error
+	for attempt := 1; attempt <= 3; attempt++ {
+		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		var derr error
+		client, derr = ble.Dial(cctx, adv.Addr())
+		cancel()
+		if derr != nil {
+			profileErr = derr
+			client = nil
+			time.Sleep(300 * time.Millisecond)
+			continue
+		}
+		profile, profileErr = client.DiscoverProfile(true)
+		if profileErr == nil {
+			break
+		}
 		client.CancelConnection()
-		return nil, fmt.Errorf("zuli: discover profile: %w", err)
+		client = nil
+		profile = nil
+		time.Sleep(300 * time.Millisecond)
 	}
+	if client == nil || profile == nil {
+		return nil, fmt.Errorf("zuli: connect: failed after retries: %w", profileErr)
+	}
+	z.client = client
+
+	// Bind known characteristics.
 	for _, svc := range profile.Services {
 		chars, err := client.DiscoverCharacteristics(nil, svc)
 		if err != nil {
@@ -167,11 +190,21 @@ func (z *Device) Command(req []byte) ([]byte, error) {
 	if err := z.client.WriteCharacteristic(z.cmdPipe, req, false); err != nil {
 		return nil, fmt.Errorf("zuli: write %x: %w", req, err)
 	}
-	resp, err := z.client.ReadCharacteristic(z.cmdPipe)
-	if err != nil {
-		return nil, fmt.Errorf("zuli: read: %w", err)
+	// The plug processes the command asynchronously and fills the pipe
+	// value afterwards, so an immediate read can come back empty (observed
+	// on the linux HCI backend; probe/probe_deep.py notes the same delay).
+	// Poll briefly until the response is populated.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		resp, err := z.client.ReadCharacteristic(z.cmdPipe)
+		if err != nil {
+			return nil, fmt.Errorf("zuli: read: %w", err)
+		}
+		if len(resp) >= 2 || !time.Now().Before(deadline) {
+			return resp, nil
+		}
+		time.Sleep(25 * time.Millisecond)
 	}
-	return resp, nil
 }
 
 // checkStatus returns an error if the response status is not success.
