@@ -26,6 +26,9 @@ public let zuliAdvertisedName = "Zuli Smartplug"
 /// BLE company ID in manufacturer advertisements (0x0195).
 public let zuliCompanyID: UInt16 = 0x0195
 
+/// Device schedule capacity (reported by opcode 0x30 on the command pipe).
+public let zuliMaxSchedules = 10
+
 // MARK: - Opcodes
 
 /// Command-pipe opcodes (values from the official zcs.py app).
@@ -288,7 +291,7 @@ public func attributePayload(brightness: Int) throws -> Data {
 // MARK: - Advertisement decoding
 
 /// Data decoded from the manufacturer advertisement.
-public struct AdvertData: Equatable, Sendable {
+public struct AdvertData: Equatable, Hashable, Sendable {
     public var name: String
     /// 0…100; 0 means off. Only valid when `available` is true.
     public var brightness: Int

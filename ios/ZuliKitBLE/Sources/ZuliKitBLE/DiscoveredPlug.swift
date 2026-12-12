@@ -5,7 +5,7 @@ import ZuliKit
 ///
 /// The plug only advertises while disconnected, so a plug disappearing from
 /// the scan results usually means it is connected by some client.
-public struct DiscoveredPlug: Identifiable, Equatable, Sendable {
+public struct DiscoveredPlug: Identifiable, Equatable, Hashable, Sendable {
     /// CoreBluetooth peripheral identifier — stable across scans on a device.
     public let id: UUID
     /// Decoded manufacturer advertisement (name, brightness, RSSI, raw data).
