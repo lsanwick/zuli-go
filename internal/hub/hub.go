@@ -400,7 +400,7 @@ func (h *Hub) State() State {
 			Serial:     p.Serial,
 			Addr:       p.Addr,
 			LastSeen:   p.LastSeen,
-			Connected:  p.Key() == connectedKey && connectedKey != "",
+			Connected:  connectedKey != "" && (p.Key() == connectedKey || p.Addr == connectedKey),
 			RSSI:       h.rssi[p.Addr],
 			Advertised: h.adv[p.Addr],
 			Power:      p.Power,
@@ -423,11 +423,22 @@ func (h *Hub) Connect(key string) error {
 		if !ok {
 			return fmt.Errorf("plug %q not in registry", key)
 		}
-		dev, err := zuli.Connect(ctx, &zuli.ScanOptions{Timeout: 20 * time.Second})
+		dev, err := zuli.Connect(ctx, &zuli.ScanOptions{Timeout: 20 * time.Second, TargetAddr: info.Addr})
 		if err != nil {
 			return err
 		}
 		serial, serr := dev.Serial(ctx)
+		if serr != nil || serial == "" {
+			// Serial reads are flaky; keep the known serial from the registry
+			// so the connection stays keyed consistently.
+			serial = info.Serial
+		}
+		if info.Serial != "" && serial != info.Serial {
+			// The link landed on a different plug than this entry (stale addr
+			// collision); drop it instead of syncing the wrong device.
+			_ = dev.Disconnect()
+			return fmt.Errorf("device reported serial %q, expected %q for %q", serial, info.Serial, key)
+		}
 		if serr == nil && serial != "" {
 			if _, aerr := h.reg.Attach(info.Addr, serial); aerr != nil {
 				serial = "" // attachment is best-effort

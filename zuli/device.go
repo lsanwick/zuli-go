@@ -35,6 +35,10 @@ type AdvertData struct {
 // ScanOptions tunes discovery.
 type ScanOptions struct {
 	Timeout time.Duration // default 10s
+	// TargetAddr restricts discovery to one BLE address. When empty, Scan
+	// returns the first Zuli advertisement found — which may be a different
+	// plug than intended when several are in range.
+	TargetAddr string
 }
 
 // isZuli is the default scan filter: match the advertised name.
@@ -66,7 +70,7 @@ func Scan(ctx context.Context, opts *ScanOptions) (ble.Advertisement, error) {
 	go func() {
 		defer close(done)
 		_ = ble.Scan(scanCtx, false, func(a ble.Advertisement) {
-			if isZuli(a) {
+			if isZuli(a) && (opts.TargetAddr == "" || a.Addr().String() == opts.TargetAddr) {
 				select {
 				case found <- a:
 					stop()
@@ -79,6 +83,9 @@ func Scan(ctx context.Context, opts *ScanOptions) (ble.Advertisement, error) {
 	case a := <-found:
 		return a, nil
 	case <-sctx.Done():
+		if opts.TargetAddr != "" {
+			return nil, fmt.Errorf("zuli: no %q at %s found in %s", AdvertisedName, opts.TargetAddr, opts.Timeout)
+		}
 		return nil, fmt.Errorf("zuli: no %q found in %s", AdvertisedName, opts.Timeout)
 	}
 }

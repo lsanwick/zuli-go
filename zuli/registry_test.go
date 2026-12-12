@@ -63,6 +63,40 @@ func TestRegistryAttachMigratesKeyToSerial(t *testing.T) {
 	}
 }
 
+func TestRegistryAttachRefusesSerialCollision(t *testing.T) {
+	r := tempRegistry(t)
+	if _, _, err := r.Touch("addr-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Attach("addr-1", "ZSP-A"); err != nil {
+		t.Fatal(err)
+	}
+	// A second entry at a different address reports the same serial: the
+	// attach must fail rather than overwrite the first plug's record.
+	if _, _, err := r.Touch("addr-2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Attach("addr-2", "ZSP-A"); err == nil {
+		t.Fatal("colliding attach should fail")
+	}
+	list := r.List()
+	if len(list) != 2 {
+		t.Fatalf("want 2 plugs, got %d: %+v", len(list), list)
+	}
+	for _, p := range list {
+		switch p.Addr {
+		case "addr-1":
+			if p.Serial != "ZSP-A" {
+				t.Fatalf("addr-1 lost its serial: %+v", p)
+			}
+		case "addr-2":
+			if p.Serial != "" {
+				t.Fatalf("addr-2 should have no serial: %+v", p)
+			}
+		}
+	}
+}
+
 func TestRegistryRenameAndPersist(t *testing.T) {
 	dir := t.TempDir()
 	r, err := OpenRegistry(dir)

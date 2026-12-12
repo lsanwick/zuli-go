@@ -102,6 +102,11 @@ func (r *Registry) Attach(addr, serial string) (*PlugInfo, error) {
 		}
 		return nil, fmt.Errorf("zuli: no registry entry for %s", addr)
 	}
+	// Never clobber a different entry that already claims this serial: that
+	// would silently merge two distinct plugs into one record.
+	if q, ok2 := r.plugs[serial]; ok2 && q != p {
+		return nil, fmt.Errorf("zuli: serial %s already belongs to the plug at %s", serial, q.Addr)
+	}
 	p.Serial = serial
 	p.LastSeen = time.Now()
 	delete(r.plugs, addr)
