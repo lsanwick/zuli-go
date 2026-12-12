@@ -1,6 +1,8 @@
 # iOS App Plan — Zuli Smartplug direct from the phone
 
-Status: **plan + Phase 0 done** (protocol port `ios/ZuliKit` with unit tests).
+Status: **plan + Phase 0 + Phase 1 done** (protocol port `ios/ZuliKit`,
+BLE session `ios/ZuliKitBLE`, SwiftUI app scaffold `ios/ZuliiOS` — builds
+for simulator; hardware testing pending).
 Everything below assumes the reverse-engineered protocol in
 [`.wiki/BLE-Protocol.md`](../.wiki/BLE-Protocol.md) and the Go reference
 implementation in [`zuli/`](../zuli) — the iOS work is a *port*, not new
@@ -124,14 +126,10 @@ All facts verified against the Go implementation and on-device probing; see
   write-then-poll-read command exchange (25 ms poll / 2 s deadline),
   `on/off/read/power/schedules/clock/serial` operations mirroring
   `zuli.Device`, reconnect/backoff policy from `internal/hub`.
-- Manual hardware test on a real plug (see safety rules below).
-- **Blocked on**: full Xcode install (this machine currently has Command
-  Line Tools only — `xcodebuild` fails). Note: the CLT's SwiftPM is also
-  broken (Swift 6.3.3 ManifestAPI fails to link any manifest with an
-  undefined `Package.__allocating_init` symbol — even `swift package init`
-  output), so `swift test` doesn't run here either. Until Xcode (or a
-  healthy CLT) is installed, verify the codec with
-  `ios/ZuliKit/scripts/verify.sh` (plain `swiftc`, no SwiftPM).
+- Manual hardware test on a real plug (see safety rules below). — pending.
+- ~~**Blocked on**: full Xcode install~~ resolved: Xcode 27.2 is installed;
+  `swift test` works in both packages and `xcodebuild` builds for the
+  simulator. Only the physical-device hardware test remains.
 
 ### Phase 2 — SwiftUI app (`ZuliiOS`)
 - Screens: scan list → plug detail (on/off toggle, brightness slider, live
