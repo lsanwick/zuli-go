@@ -22,7 +22,8 @@ interface Props {
 }
 
 export default function PlugDetail({ plug, snap, busy, run }: Props) {
-  const connected = snap?.connected && snap.key === plug.key
+  const live = snap?.live?.[plug.key] ?? null
+  const connected = live != null
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(plug.name)
 
@@ -72,7 +73,7 @@ export default function PlugDetail({ plug, snap, busy, run }: Props) {
               size="xs"
               color="grape"
               variant="light"
-              disabled={busy || snap?.connected === true}
+              disabled={busy}
               onClick={() => void run(() => api.connect(plug.key))}
             >
               connect
@@ -81,9 +82,9 @@ export default function PlugDetail({ plug, snap, busy, run }: Props) {
         </div>
       </div>
 
-      {connected && snap?.last_error && (
+      {connected && live?.last_error && (
         <div className="rounded border border-red-900 bg-red-950/50 p-2 text-xs text-red-300">
-          {snap.last_error}
+          {live.last_error}
         </div>
       )}
 
@@ -94,7 +95,7 @@ export default function PlugDetail({ plug, snap, busy, run }: Props) {
         </Text>
       )}
 
-      <DesiredEditor plugKey={plug.key} busy={busy} run={run} diverged={snap?.diverged ?? false} />
+      <DesiredEditor plugKey={plug.key} busy={busy} run={run} diverged={live?.diverged ?? false} />
 
       <Modal opened={renaming} onClose={() => setRenaming(false)} title="rename plug" size="sm">
         <Group>

@@ -1,7 +1,7 @@
 // Compact plug card: signal bars, name, on/off switch and an info popover
 // with the details used to live in the plug detail panel. The switch drives
-// the /power endpoint, which connects a disconnected plug, toggles it and
-// disconnects again — so the UI always treats the plug's state as current.
+// the /power endpoint, which connects a plug without a link first and keeps
+// the link afterwards — so the UI always treats the plug's state as current.
 import { useState } from 'react'
 import { ActionIcon, Popover, Switch, Tooltip } from '@mantine/core'
 import { api, timeAgo, type Plug, type Snapshot } from './api'
@@ -27,7 +27,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function PlugCard({ plug, snap, busy, run, onDetails }: Props) {
   const [pending, setPending] = useState(false)
   const connected = plug.connected
-  const live = connected && snap ? snap : null
+  const live = connected ? snap?.live?.[plug.key] ?? null : null
 
   const toggle = (on: boolean) =>
     void run(async () => {
@@ -78,7 +78,7 @@ export default function PlugCard({ plug, snap, busy, run, onDetails }: Props) {
               />
             )}
             {live?.clock && <InfoRow label="plug clock" value={new Date(live.clock).toLocaleTimeString()} />}
-            {snap?.last_error && connected && <InfoRow label="last error" value={snap.last_error} />}
+            {live?.last_error && connected && <InfoRow label="last error" value={live.last_error} />}
           </div>
         </Popover.Dropdown>
       </Popover>

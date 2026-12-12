@@ -1,7 +1,7 @@
 // Hub-level group operations: CRUD, membership, schedule fan-out and group
-// power. Device work is serialized through the worker dispatch queue and
-// members are walked one at a time (the plug only advertises while
-// disconnected, and only one BLE connection exists at a time).
+// power. Device work is serialized through the worker dispatch queue. Each
+// member can hold its own live link, so members are walked without switching
+// the connection: connect-if-needed, operate, keep the link.
 package hub
 
 import (
@@ -67,8 +67,8 @@ func (h *Hub) AssignPlug(key, groupName string) error {
 		if err := h.applyGroupSchedulesToDesired(key, g.Schedules); err != nil {
 			return err
 		}
-		if h.connectedKey() == key {
-			_, err := h.SyncWithReport()
+		if h.IsLinked(key) {
+			_, err := h.SyncWithReport(key)
 			return err
 		}
 	}
@@ -89,9 +89,9 @@ func (h *Hub) UnassignPlug(key string) error {
 func (h *Hub) GroupOf(key string) (Group, bool) { return h.groups.GroupOf(key) }
 
 // SetGroupSchedules replaces a group's schedule list and pushes it to every
-// member: stored desired state is updated, connected members are synced in
-// place, disconnected members are connected, synced, then disconnected —
-// one at a time. Auto mode is turned off: this is a deliberate manual push.
+// member: stored desired state is updated and each member is synced in place,
+// connecting one first only when it has no live link. Auto mode is turned
+// off: this is a deliberate manual push.
 func (h *Hub) SetGroupSchedules(name string, schedules []zuli.Schedule) ([]GroupResult, error) {
 	g, ok := h.groups.Get(name)
 	if !ok {
@@ -112,9 +112,10 @@ func (h *Hub) SetGroupSchedules(name string, schedules []zuli.Schedule) ([]Group
 	return results, nil
 }
 
-// GroupPower turns every member on or off. Connected members are toggled
-// in place; disconnected members are connected, toggled, then disconnected.
-// Auto mode is turned off: this is a deliberate manual action.
+// GroupPower turns every member on or off. Each member is toggled in place
+// on its live link; members without a link are connected first and the link
+// is kept afterwards. Auto mode is turned off: this is a deliberate manual
+// action.
 func (h *Hub) GroupPower(name string, on bool) ([]GroupResult, error) {
 	g, ok := h.groups.Get(name)
 	if !ok {
@@ -123,7 +124,7 @@ func (h *Hub) GroupPower(name string, on bool) ([]GroupResult, error) {
 	h.disableAutoForManualOp()
 	var results []GroupResult
 	for _, m := range g.Members {
-		results = append(results, h.toggleMember(m, on, false))
+		results = append(results, h.toggleMember(m, on))
 	}
 	return results, nil
 }
@@ -138,7 +139,7 @@ func (h *Hub) disableAutoForManualOp() {
 }
 
 // pushGroupSchedules applies one member's stored schedules and syncs the
-// plug: in place when connected, otherwise connect → sync → disconnect.
+// plug: in place when linked, otherwise connect → sync, keeping the link.
 func (h *Hub) pushGroupSchedules(member string, schedules []zuli.Schedule) GroupResult {
 	res := GroupResult{Member: member}
 	info, ok := h.reg.Find(member)
@@ -151,36 +152,24 @@ func (h *Hub) pushGroupSchedules(member string, schedules []zuli.Schedule) Group
 		res.Error = err.Error()
 		return res
 	}
-	wasConnected := h.connectedKey() == member
-	if !wasConnected {
+	if !h.IsLinked(member) {
 		if err := h.Connect(member); err != nil {
 			res.Error = err.Error()
 			return res
 		}
 	}
-	if _, err := h.SyncWithReport(); err != nil {
+	if _, err := h.SyncWithReport(member); err != nil {
 		res.Error = err.Error()
-		if !wasConnected {
-			_ = h.Disconnect()
-		}
 		return res
-	}
-	if !wasConnected {
-		if err := h.Disconnect(); err != nil {
-			res.Error = err.Error()
-			return res
-		}
 	}
 	res.OK = true
 	return res
 }
 
-// toggleMember turns one member on or off, connecting it first if needed.
-// With stay=true (single-plug power) the link is kept afterwards so repeat
-// interactions are instant; with stay=false (group operations) the member is
-// disconnected again after the toggle, since a group walks every member in
-// turn and only one plug can hold the single BLE connection.
-func (h *Hub) toggleMember(member string, on, stay bool) GroupResult {
+// toggleMember turns one member on or off, connecting it first when it has
+// no live link. The link is kept afterwards so repeat interactions are
+// instant; members hold simultaneous links, so no switching happens.
+func (h *Hub) toggleMember(member string, on bool) GroupResult {
 	res := GroupResult{Member: member}
 	info, ok := h.reg.Find(member)
 	if !ok {
@@ -188,9 +177,9 @@ func (h *Hub) toggleMember(member string, on, stay bool) GroupResult {
 		return res
 	}
 	res.Name = info.Name
-	wasConnected := h.connectedKey() == member
-	if !wasConnected {
-		// Connect switches away from any currently connected plug.
+	if !h.IsLinked(member) {
+		// Connect keeps other plugs' links; it only replaces this plug's
+		// own stale link if one exists.
 		if err := h.Connect(member); err != nil {
 			res.Error = err.Error()
 			return res
@@ -198,22 +187,13 @@ func (h *Hub) toggleMember(member string, on, stay bool) GroupResult {
 	}
 	var err error
 	if on {
-		err = h.On(0) // 0 = use the plug's configured brightness
+		err = h.On(member, 0) // 0 = use the plug's configured brightness
 	} else {
-		err = h.Off()
+		err = h.Off(member)
 	}
 	if err != nil {
 		res.Error = err.Error()
-		if !stay && !wasConnected {
-			_ = h.dropConnection()
-		}
 		return res
-	}
-	if !stay && !wasConnected {
-		if err := h.Disconnect(); err != nil {
-			res.Error = err.Error()
-			return res
-		}
 	}
 	res.OK = true
 	return res
@@ -239,8 +219,8 @@ func (h *Hub) applyGroupSchedulesToDesired(key string, schedules []zuli.Schedule
 	return h.store.Save(serial, desired)
 }
 
-// serialFor resolves a plug's serial from the registry entry or the live
-// snapshot; "" when not known yet.
+// serialFor resolves a plug's serial from the registry entry or its live
+// link; "" when not known yet.
 func (h *Hub) serialFor(key string) string {
 	info, ok := h.reg.Find(key)
 	if !ok {
@@ -249,10 +229,10 @@ func (h *Hub) serialFor(key string) string {
 	if info.Serial != "" {
 		return info.Serial
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.st.Connected && h.st.Key == key {
-		return h.st.Serial
+	if l := h.resolveLink(key); l != nil {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		return l.st.serial
 	}
 	return ""
 }
@@ -262,7 +242,7 @@ func (h *Hub) serialFor(key string) string {
 // belongs to a group, seeds its stored desired state with the group's
 // schedules and syncs the plug. Errors are non-fatal: the connect itself
 // succeeded, and the next sync or group push can repair.
-func (h *Hub) groupHookOnConnect(ctx context.Context, dev *zuli.Device, lookupKeys []string, serial string) error {
+func (h *Hub) groupHookOnConnect(ctx context.Context, l *link, lookupKeys []string, serial string) error {
 	var g Group
 	var ok bool
 	for _, k := range lookupKeys {
@@ -298,14 +278,14 @@ func (h *Hub) groupHookOnConnect(ctx context.Context, dev *zuli.Device, lookupKe
 	if err := h.store.Save(serial, desired); err != nil {
 		return err
 	}
-	rep, err := zuli.Sync(ctx, dev, desired)
+	rep, err := zuli.Sync(ctx, l.dev, desired)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
+	l.mu.Lock()
 	r := syncReportDTO(rep)
-	h.st.LastSync = &r
-	h.mu.Unlock()
+	l.st.lastSync = &r
+	l.mu.Unlock()
 	return nil
 }
 

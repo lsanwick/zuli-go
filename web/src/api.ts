@@ -36,9 +36,9 @@ export interface SyncReport {
   brightness_set: number
 }
 
-export interface Snapshot {
-  connected: boolean
-  key?: string
+/** Cached live state of one connected plug. */
+export interface LiveInfo {
+  key: string
   name?: string
   serial?: string
   on: boolean
@@ -51,8 +51,16 @@ export interface Snapshot {
   power?: Power | null
   last_sync?: SyncReport | null
   last_error?: string
-  scanning: boolean
+  /** Stored desired state differs from what is on the plug (or unknown). */
   diverged: boolean
+}
+
+export interface Snapshot {
+  /** True while any plug holds a live BLE link. */
+  connected: boolean
+  /** Live state per connected plug, keyed by registry key. */
+  live: Record<string, LiveInfo>
+  scanning: boolean
 }
 
 export interface Group {
@@ -124,7 +132,7 @@ export const api = {
   on: (key: string, brightness?: number) =>
     request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/on`, brightness === undefined ? {} : { brightness }),
   off: (key: string) => request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/off`),
-  /** Turn the plug on or off; the server connects/disconnects as needed. */
+  /** Turn the plug on or off; the server connects it first if it has no link (link is kept). */
   plugPower: (key: string, on: boolean) =>
     request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/power`, { on }),
   refresh: (key: string) => request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/refresh`),

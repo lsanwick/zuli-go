@@ -164,8 +164,8 @@ export default function Groups({ groups, plugs, busy, run }: Props) {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Text size="xs" c="dimmed">
-                members — group power connects each disconnected plug, toggles
-                it, then disconnects again
+                members — group power connects each plug without a link, then
+                switches it (links are kept)
               </Text>
               {sel.members.length === 0 && (
                 <Text size="sm" c="dimmed">

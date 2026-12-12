@@ -172,6 +172,11 @@ func (z *Device) Disconnect() error {
 	return z.client.CancelConnection()
 }
 
+// Alive returns a channel that is closed when the underlying BLE connection
+// is lost, so callers can watch link liveness without polling. Available on
+// every go-ble backend.
+func (z *Device) Alive() <-chan struct{} { return z.client.Disconnected() }
+
 // LastAdvertisement returns the advertisement captured at connect time.
 func (z *Device) LastAdvertisement() AdvertData { return z.lastAdv }
 

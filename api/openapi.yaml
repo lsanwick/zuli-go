@@ -3,8 +3,9 @@ info:
   title: Zuli Server API
   description: |
     REST API for controlling Zuli BLE smart plugs from the web UI (and from
-    phones on the same network / Tailscale). The server owns the single BLE
-    connection to the currently selected plug; scans run in the background.
+    phones on the same network / Tailscale). The server owns persistent BLE
+    links to all known plugs (multiplexed over one adapter); scans run in
+    the background.
   version: "1.0.0"
 
 servers:
@@ -15,7 +16,7 @@ paths:
   /api/state:
     get:
       summary: Full app state
-      description: Current plug roster plus the live snapshot of the connected plug.
+      description: Current plug roster plus the live snapshot of every plugged-in link.
       operationId: getState
       responses:
         "200":
@@ -30,7 +31,7 @@ paths:
       summary: Live event stream (SSE)
       description: |
         Server-Sent Events stream. Each event's `data` is a State document,
-        pushed whenever the roster or the connected snapshot changes
+        pushed whenever the roster or the live links change
         (scan sightings, connect/disconnect, on/off, refresh, sync).
       operationId: getEvents
       responses:
@@ -46,9 +47,10 @@ paths:
       summary: Toggle auto mode
       description: |
         When enabled, the server keeps itself live unattended: it scans for
-        known plugs, auto-connects to a recently seen one, syncs its
-        configuration to the stored desired state, and refreshes live
-        telemetry periodically. Manual disconnect turns auto mode off;
+        known plugs, auto-connects to recently seen unlinked ones, syncs
+        each configuration to the stored desired state, and refreshes live
+        telemetry periodically. Every known plug can hold a simultaneous
+        link. Manual disconnect turns auto mode off;
         re-enable it here. Status is reported as `auto_note` in the State
         document.
       operationId: setAuto
@@ -75,9 +77,9 @@ paths:
       summary: Connect to a plug
       description: |
         Scans for and connects the named plug, learns its serial (migrating
-        its registry entry), and reads its initial state. A plug holds only
-        one BLE central, so connecting switches away from any plug that is
-        already connected.
+        its registry entry), and reads its initial state. Other plugs' live
+        links are kept; only this plug's own stale link (if any) is
+        replaced.
       operationId: connectPlug
       parameters:
         - $ref: "#/components/parameters/key"
@@ -93,7 +95,10 @@ paths:
 
   /api/plugs/{key}/disconnect:
     post:
-      summary: Disconnect the connected plug
+      summary: Disconnect one plug
+      description: |
+        Releases this plug's live link and turns auto mode off. Other
+        plugs' links stay up. Re-enable auto mode via /api/auto.
       operationId: disconnectPlug
       parameters:
         - $ref: "#/components/parameters/key"
@@ -157,10 +162,10 @@ paths:
     post:
       summary: Turn the plug on or off, connecting if needed
       description: |
-        Drives the UI's per-plug switch. A connected plug is toggled in
-        place; a disconnected one is connected (switching away from any
-        plug currently connected) and stays connected afterwards so repeat
-        interactions are instant. Auto mode is left untouched.
+        Drives the UI's per-plug switch. A linked plug is toggled in
+        place; one without a link is connected first and stays connected
+        afterwards so repeat interactions are instant. Other plugs' links
+        are untouched. Auto mode is left untouched.
       operationId: plugPower
       parameters:
         - $ref: "#/components/parameters/key"
@@ -402,8 +407,8 @@ paths:
       summary: Replace a group's schedule list and push it to members
       description: >-
         Updates the stored desired state of every member to exactly these
-        schedules. Connected members are synced in place; disconnected
-        members are connected, synced, then disconnected — one at a time.
+        schedules. Members are synced in place on their live links; a member
+        without a link is connected first, then synced (link kept).
         Auto mode is turned off.
       operationId: putGroupSchedules
       parameters:
@@ -444,8 +449,8 @@ paths:
     post:
       summary: Turn every member on
       description: >-
-        Connected members are switched on in place; disconnected members
-        are connected, switched on, then disconnected — one at a time.
+        Members are switched on in place on their live links; a member
+        without a link is connected first, then switched on (link kept).
         Auto mode is turned off.
       operationId: groupPowerOn
       parameters:
@@ -497,7 +502,7 @@ paths:
       description: >-
         One group per plug: assigning moves the plug out of any previous
         group. On assignment the plug immediately receives the group's
-        schedules in its stored desired state (synced now if connected).
+        schedules in its stored desired state (synced now if linked).
         Send {"group": null} or {"group": ""} to remove the plug.
       operationId: setPlugGroup
       parameters:
@@ -567,7 +572,7 @@ components:
           $ref: "#/components/schemas/Snapshot"
         auto:
           type: boolean
-          description: Auto mode — the server maintains the live connection unattended.
+          description: Auto mode — the server maintains live links to all known plugs unattended.
         auto_note:
           type: string
           description: Human-readable status of the auto loop (connecting, syncing, live, …).
@@ -623,7 +628,7 @@ components:
           format: date-time
         connected:
           type: boolean
-          description: True for the plug this server is currently connected to.
+          description: True while the server holds a live BLE link to this plug.
         rssi:
           type: integer
           description: RSSI of the latest scan sighting (may be stale).
@@ -637,10 +642,24 @@ components:
 
     Snapshot:
       type: object
-      description: Live state of the connected plug; zero values when disconnected.
+      description: Hub-level live view: one entry per connected plug.
       properties:
         connected:
           type: boolean
+          description: True while any plug holds a live BLE link.
+        live:
+          type: object
+          description: Live state per connected plug, keyed by registry key.
+          additionalProperties:
+            $ref: "#/components/schemas/LiveInfo"
+        scanning:
+          type: boolean
+          description: True while a background scan window is running.
+
+    LiveInfo:
+      type: object
+      description: Cached live state of one connected plug.
+      properties:
         key:
           type: string
         name:
@@ -675,16 +694,12 @@ components:
           $ref: "#/components/schemas/SyncReport"
         last_error:
           type: string
-        scanning:
-          type: boolean
-          description: True while a background scan window is running.
         diverged:
           type: boolean
           description: >-
             True when the stored desired state differs from what is on the
             plug (schedules, configured brightness or clock drift beyond
             tolerance). Unknown device configuration counts as diverged.
-            False while disconnected.
 
     DeviceSchedule:
       type: object

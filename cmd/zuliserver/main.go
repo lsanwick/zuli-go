@@ -234,8 +234,8 @@ func (s *server) handleConnect(w http.ResponseWriter, r *http.Request) error {
 	if _, ok := s.hub.FindPlug(key); !ok {
 		return &apiErr{status: http.StatusNotFound, msg: fmt.Sprintf("plug %q not in registry", key)}
 	}
-	// Connecting switches away from any currently connected plug: a plug
-	// holds only one BLE central, and the hub owns the single connection.
+	// Connect keeps any other plug's live link; only this plug's own stale
+	// link (if any) is replaced.
 	if err := s.hub.Connect(key); err != nil {
 		return err
 	}
@@ -245,8 +245,8 @@ func (s *server) handleConnect(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) handleDisconnect(w http.ResponseWriter, r *http.Request) error {
-	_ = keyFrom(r)
-	if err := s.hub.Disconnect(); err != nil {
+	key := keyFrom(r)
+	if err := s.hub.Disconnect(key); err != nil {
 		return err
 	}
 	s.hub.Broadcast()
@@ -256,7 +256,7 @@ func (s *server) handleDisconnect(w http.ResponseWriter, r *http.Request) error 
 
 func (s *server) handleOn(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if err := s.requireConnected(key); err != nil {
+	if err := s.requireLinked(key); err != nil {
 		return err
 	}
 	var body struct {
@@ -271,7 +271,7 @@ func (s *server) handleOn(w http.ResponseWriter, r *http.Request) error {
 	if body.Brightness != nil {
 		brightness = *body.Brightness
 	}
-	if err := s.hub.On(brightness); err != nil {
+	if err := s.hub.On(key, brightness); err != nil {
 		return err
 	}
 	s.hub.Broadcast()
@@ -281,10 +281,10 @@ func (s *server) handleOn(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) handleOff(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if err := s.requireConnected(key); err != nil {
+	if err := s.requireLinked(key); err != nil {
 		return err
 	}
-	if err := s.hub.Off(); err != nil {
+	if err := s.hub.Off(key); err != nil {
 		return err
 	}
 	s.hub.Broadcast()
@@ -293,9 +293,9 @@ func (s *server) handleOff(w http.ResponseWriter, r *http.Request) error {
 }
 
 // handlePlugPower turns a plug on or off via body {"on": bool}. Unlike
-// /on and /off (which require the plug to already be connected), this
-// connects a disconnected plug, toggles it, then disconnects — what the
-// UI's per-plug switch drives.
+// /on and /off (which require the plug to already hold a live link), this
+// connects the plug first when it has no link and keeps it afterwards —
+// what the UI's per-plug switch drives.
 func (s *server) handlePlugPower(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		On *bool `json:"on"`
@@ -320,10 +320,10 @@ func (s *server) handlePlugPower(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) handleRefresh(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if err := s.requireConnected(key); err != nil {
+	if err := s.requireLinked(key); err != nil {
 		return err
 	}
-	if err := s.hub.Refresh(); err != nil {
+	if err := s.hub.Refresh(key); err != nil {
 		return err
 	}
 	s.hub.Broadcast()
@@ -333,10 +333,10 @@ func (s *server) handleRefresh(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) handleDeviceSchedules(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if err := s.requireConnected(key); err != nil {
+	if err := s.requireLinked(key); err != nil {
 		return err
 	}
-	scheds, err := s.hub.DeviceSchedules()
+	scheds, err := s.hub.DeviceSchedules(key)
 	if err != nil {
 		return err
 	}
@@ -373,10 +373,10 @@ func (s *server) handlePutDesired(w http.ResponseWriter, r *http.Request) error 
 
 func (s *server) handleSync(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if err := s.requireConnected(key); err != nil {
+	if err := s.requireLinked(key); err != nil {
 		return err
 	}
-	report, err := s.hub.SyncWithReport()
+	report, err := s.hub.SyncWithReport(key)
 	if err != nil {
 		return err
 	}
@@ -418,10 +418,10 @@ func (s *server) handleRename(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (s *server) requireConnected(key string) error {
-	st := s.hub.State()
-	if !st.Snapshot.Connected || st.Snapshot.Key != key {
-		return &apiErr{status: http.StatusConflict, msg: fmt.Sprintf("plug %q is not the connected plug", key)}
+// requireLinked returns 409 when the plug holds no live link.
+func (s *server) requireLinked(key string) error {
+	if !s.hub.IsLinked(key) {
+		return &apiErr{status: http.StatusConflict, msg: fmt.Sprintf("plug %q is not connected", key)}
 	}
 	return nil
 }

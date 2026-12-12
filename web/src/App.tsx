@@ -61,7 +61,7 @@ export default function App() {
           )}
           {snap?.connected && (
             <Badge variant="light" color="grape">
-              connected
+              {Object.keys(snap.live ?? {}).length} linked
             </Badge>
           )}
           {busy && <Loader size="xs" />}

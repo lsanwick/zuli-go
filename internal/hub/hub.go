@@ -1,7 +1,9 @@
 // Package hub owns the BLE world for the zuli server: one background scanner,
-// one serialized device worker, the plug registry, and the desired-state
-// store. HTTP handlers never touch a *zuli.Device directly; they call hub
-// methods, which serialize everything through the worker.
+// one serialized device worker, persistent per-plug links, the plug registry,
+// and the desired-state store. HTTP handlers never touch a *zuli.Device
+// directly; they call hub methods, which serialize device access through the
+// worker. Each known plug can hold its own live BLE link simultaneously (the
+// Linux HCI backend multiplexes links over one adapter).
 package hub
 
 import (
@@ -93,16 +95,15 @@ func syncReportDTO(r zuli.SyncReport) SyncReport {
 	}
 }
 
-// Snapshot is the live state of the connected plug.
-type Snapshot struct {
-	Connected  bool             `json:"connected"`
-	Key        string           `json:"key,omitempty"`
-	Name       string           `json:"name,omitempty"`
-	Serial     string           `json:"serial,omitempty"`
-	On         bool             `json:"on"`
-	Brightness int              `json:"brightness"`
-	Mode       byte             `json:"mode"`
-	Version    string           `json:"version,omitempty"`
+// LiveInfo is the cached live state of one connected plug.
+type LiveInfo struct {
+	Key        string   `json:"key"`
+	Name       string   `json:"name,omitempty"`
+	Serial     string   `json:"serial,omitempty"`
+	On         bool     `json:"on"`
+	Brightness int      `json:"brightness"`
+	Mode       byte     `json:"mode"`
+	Version    string   `json:"version,omitempty"`
 	Schedules  []DeviceSchedule `json:"schedules,omitempty"`
 	// ConfigBrightness is the brightness stored in the attribute record
 	// (what a plain ON uses); nil until the config has been read. Clock is
@@ -112,11 +113,19 @@ type Snapshot struct {
 	Power            *Power      `json:"power,omitempty"`
 	LastSync         *SyncReport `json:"last_sync,omitempty"`
 	LastError        string      `json:"last_error,omitempty"`
-	Scanning         bool        `json:"scanning"`
 	// Diverged reports whether the stored desired state differs from what
 	// is on the plug (schedules, configured brightness or clock drift).
 	// Unknown device configuration counts as diverged.
 	Diverged bool `json:"diverged"`
+}
+
+// Snapshot is the hub-level live view pushed to clients.
+type Snapshot struct {
+	// Connected is true while any plug holds a live BLE link.
+	Connected bool `json:"connected"`
+	// Live holds one entry per connected plug, keyed by registry key.
+	Live map[string]LiveInfo `json:"live"`
+	Scanning bool `json:"scanning"`
 }
 
 // State is the full document pushed to clients.
@@ -131,8 +140,49 @@ type State struct {
 
 // op is one queued device operation.
 type op struct {
+	key  string // registry key of the targeted plug ("" for hub-level ops)
 	fn   func(ctx context.Context) error
 	resp chan error
+}
+
+// liveState is the cached live state of one connected plug, guarded by the
+// link's mutex (the worker writes; API and Snapshot readers copy).
+type liveState struct {
+	key              string // registry key at connect time (addr or serial)
+	addr             string // platform address the link was made to
+	name             string
+	serial           string
+	on               bool
+	brightness       int
+	mode             byte
+	version          string
+	schedules        []DeviceSchedule
+	configBrightness *int
+	clock            string
+	clockReadAt      time.Time // when the device clock was last read
+	power            *Power
+	lastSync         *SyncReport
+	lastError        string
+	lastRefresh      time.Time // when live telemetry was last re-read
+}
+
+// link is a persistent BLE connection to one plug plus its cached state.
+// key is the map key the link is stored under in Hub.links.
+type link struct {
+	key string
+	dev *zuli.Device
+	mu  sync.Mutex
+	st  liveState
+}
+
+// alive reports whether the underlying BLE connection is still up.
+func (l *link) alive() bool {
+	select {
+	case <-l.dev.Alive():
+		return false
+	default:
+		return true
+	}
 }
 
 // Hub coordinates BLE access. Create with New and run with Run.
@@ -143,28 +193,24 @@ type Hub struct {
 
 	ops chan *op
 
-	mu   sync.Mutex
-	dev  *zuli.Device
-	st   Snapshot
-	rssi map[string]int // last RSSI per addr from scans
-	adv  map[string]bool
+	mu    sync.Mutex
+	links map[string]*link // live links, keyed by registry key
+	rssi  map[string]int   // last RSSI per addr from scans
+	adv   map[string]bool
+	// scanning is true while a background scan window runs (guarded by mu).
+	scanning bool
 
 	// Auto-mode supervisor state (guarded by mu).
 	autoEnabled bool
 	autoNote    string
 	autoBackoff time.Duration
-	lastRefresh time.Time
-
-	// clockReadAt is when the device clock was last read (guarded by mu);
-	// divergence checks extrapolate the current device time from it.
-	clockReadAt time.Time
 
 	// Event fan-out.
 	subsMu sync.Mutex
 	subs   map[chan State]struct{}
 
 	scanMu   sync.Mutex // held while a scan window runs; connect waits on it
-	connectM sync.Mutex // held while connecting; scanner waits on it
+	connectM sync.Mutex // held while connecting/dropping; scanner waits on it
 }
 
 // New builds a hub over the registry, desired-state store and group store.
@@ -176,6 +222,7 @@ func New(reg *zuli.Registry, store *zuli.FileStore, groups *GroupStore) *Hub {
 		store:       store,
 		groups:      groups,
 		ops:         make(chan *op, 8),
+		links:       map[string]*link{},
 		rssi:        map[string]int{},
 		adv:         map[string]bool{},
 		subs:        map[chan State]struct{}{},
@@ -206,11 +253,16 @@ func (h *Hub) worker(ctx context.Context) {
 				err = o.fn(opCtx)
 			}
 			cancel()
+			// Attribute the outcome to the targeted plug's link, if any.
 			h.mu.Lock()
-			if err != nil {
-				h.st.LastError = err.Error()
-			} else {
-				h.st.LastError = ""
+			if l := h.linkLocked(o.key); l != nil {
+				l.mu.Lock()
+				if err != nil {
+					l.st.lastError = err.Error()
+				} else {
+					l.st.lastError = ""
+				}
+				l.mu.Unlock()
 			}
 			h.mu.Unlock()
 			o.resp <- err
@@ -220,7 +272,13 @@ func (h *Hub) worker(ctx context.Context) {
 
 // dispatch queues an op and waits for its result (bounded by opTimeout).
 func (h *Hub) dispatch(fn func(ctx context.Context) error) error {
-	o := &op{fn: fn, resp: make(chan error, 1)}
+	return h.dispatchKey("", fn)
+}
+
+// dispatchKey is dispatch with the targeted plug's registry key, used to
+// attribute errors to that plug's link.
+func (h *Hub) dispatchKey(key string, fn func(ctx context.Context) error) error {
+	o := &op{key: key, fn: fn, resp: make(chan error, 1)}
 	select {
 	case h.ops <- o:
 	case <-time.After(opTimeout):
@@ -234,30 +292,68 @@ func (h *Hub) dispatch(fn func(ctx context.Context) error) error {
 	}
 }
 
-func (h *Hub) current() *zuli.Device {
+// linkLocked resolves a registry key (current or stale addr/serial) to the
+// plug's link. Caller holds h.mu; registry lookups take only the registry's
+// own mutex.
+func (h *Hub) linkLocked(key string) *link {
+	if key == "" {
+		return nil
+	}
+	if l, ok := h.links[key]; ok {
+		return l
+	}
+	if info, ok := h.reg.Find(key); ok {
+		if l, ok := h.links[info.Key()]; ok {
+			return l
+		}
+		if l, ok := h.links[info.Addr]; ok {
+			return l
+		}
+		if info.Serial != "" {
+			if l, ok := h.links[info.Serial]; ok {
+				return l
+			}
+		}
+	}
+	return nil
+}
+
+// resolveLink returns the plug's live link, or nil when it has none.
+func (h *Hub) resolveLink(key string) *link {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.dev
+	return h.linkLocked(key)
+}
+
+// requireLink returns the plug's link or an error when it holds none.
+func (h *Hub) requireLink(key string) (*link, error) {
+	l := h.resolveLink(key)
+	if l == nil {
+		return nil, fmt.Errorf("zuli-hub: plug %q is not connected", key)
+	}
+	return l, nil
+}
+
+// IsLinked reports whether the plug currently holds a live BLE link.
+func (h *Hub) IsLinked(key string) bool {
+	l := h.resolveLink(key)
+	return l != nil && l.alive()
 }
 
 // snapshotInto re-reads on/off, brightness and mode from the device.
-func (h *Hub) snapshotInto(ctx context.Context) error {
-	dev := h.current()
-	if dev == nil {
-		return nil
-	}
-	on, b, err := dev.Read(ctx)
+func (h *Hub) snapshotInto(ctx context.Context, l *link) error {
+	on, b, err := l.dev.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("read: %w", err)
 	}
-	mode, err := dev.Mode(ctx)
+	mode, err := l.dev.Mode(ctx)
 	if err != nil {
 		return fmt.Errorf("mode: %w", err)
 	}
-	h.mu.Lock()
-	h.st.On, h.st.Brightness, h.st.Mode = on, b, mode
-	key := h.st.Key
-	h.mu.Unlock()
+	l.mu.Lock()
+	l.st.on, l.st.brightness, l.st.mode = on, b, mode
+	key := l.st.key
+	l.mu.Unlock()
 	// Remember the last known power state so the UI can show and toggle
 	// every plug as if it were the current state, even while disconnected.
 	if key != "" {
@@ -269,12 +365,8 @@ func (h *Hub) snapshotInto(ctx context.Context) error {
 // readDeviceConfigInto re-reads the device configuration: schedules,
 // configured brightness and clock. It records when the clock was read so
 // divergence checks can extrapolate the current device time.
-func (h *Hub) readDeviceConfigInto(ctx context.Context) error {
-	dev := h.current()
-	if dev == nil {
-		return nil
-	}
-	recs, err := dev.Schedules(ctx)
+func (h *Hub) readDeviceConfigInto(ctx context.Context, l *link) error {
+	recs, err := l.dev.Schedules(ctx)
 	if err != nil {
 		return fmt.Errorf("read schedules: %w", err)
 	}
@@ -282,19 +374,19 @@ func (h *Hub) readDeviceConfigInto(ctx context.Context) error {
 	for _, r := range recs {
 		out = append(out, deviceScheduleDTO(r))
 	}
-	cb, cbErr := dev.ConfiguredBrightness(ctx)
-	clk, clkErr := dev.Clock(ctx)
-	h.mu.Lock()
-	h.st.Schedules = out
+	cb, cbErr := l.dev.ConfiguredBrightness(ctx)
+	clk, clkErr := l.dev.Clock(ctx)
+	l.mu.Lock()
+	l.st.schedules = out
 	if cbErr == nil {
 		v := cb
-		h.st.ConfigBrightness = &v
+		l.st.configBrightness = &v
 	}
 	if clkErr == nil {
-		h.st.Clock = clk.Time().Format(time.RFC3339)
-		h.clockReadAt = time.Now()
+		l.st.clock = clk.Time().Format(time.RFC3339)
+		l.st.clockReadAt = time.Now()
 	}
-	h.mu.Unlock()
+	l.mu.Unlock()
 	return nil
 }
 
@@ -306,7 +398,7 @@ const divergeClockTolerance = 5 * time.Second
 // matches a desired state. clockRef is the wall-clock time at which the
 // device clock was read; the device clock keeps ticking, so the drift is
 // clockRef minus the reading, independent of when this runs.
-func desiredMatchesDevice(desired zuli.DesiredState, snap Snapshot, clockRef time.Time) bool {
+func desiredMatchesDevice(desired zuli.DesiredState, ls liveState, clockRef time.Time) bool {
 	want := make(map[string]bool, len(desired.Schedules))
 	for _, s := range desired.Schedules {
 		rec, err := s.Record()
@@ -315,8 +407,8 @@ func desiredMatchesDevice(desired zuli.DesiredState, snap Snapshot, clockRef tim
 		}
 		want[rec.Key()] = true
 	}
-	have := make(map[string]bool, len(snap.Schedules))
-	for _, ds := range snap.Schedules {
+	have := make(map[string]bool, len(ls.schedules))
+	for _, ds := range ls.schedules {
 		rec := zuli.ScheduleRecord{
 			Action: ds.Action, Hour: ds.Hour, Minute: ds.Minute, Second: ds.Second,
 			Weekdays: ds.Weekdays, Enabled: ds.Enabled,
@@ -331,14 +423,14 @@ func desiredMatchesDevice(desired zuli.DesiredState, snap Snapshot, clockRef tim
 			return false
 		}
 	}
-	if snap.ConfigBrightness == nil || *snap.ConfigBrightness != desired.Brightness {
+	if ls.configBrightness == nil || *ls.configBrightness != desired.Brightness {
 		return false
 	}
 	if desired.ClockSync {
-		if snap.Clock == "" || clockRef.IsZero() {
+		if ls.clock == "" || clockRef.IsZero() {
 			return false // clock never read: cannot claim in-sync
 		}
-		devClock, err := time.Parse(time.RFC3339, snap.Clock)
+		devClock, err := time.Parse(time.RFC3339, ls.clock)
 		if err != nil {
 			return false
 		}
@@ -350,21 +442,21 @@ func desiredMatchesDevice(desired zuli.DesiredState, snap Snapshot, clockRef tim
 	return true
 }
 
-// computeDiverged reports whether the connected plug's configuration
-// differs from its stored desired state. With no stored state the default
-// desired state is assumed, so a fresh plug shows as diverged until synced.
-func (h *Hub) computeDiverged(st Snapshot) bool {
-	if !st.Connected || st.Serial == "" {
+// computeDiverged reports whether a linked plug's configuration differs
+// from its stored desired state. With no stored state the default desired
+// state is assumed, so a fresh plug shows as diverged until synced.
+func (h *Hub) computeDiverged(l *link) bool {
+	l.mu.Lock()
+	ls := l.st
+	l.mu.Unlock()
+	if ls.serial == "" {
 		return false
 	}
-	h.mu.Lock()
-	clockRef := h.clockReadAt
-	h.mu.Unlock()
-	desired, err := h.store.Load(st.Serial)
+	desired, err := h.store.Load(ls.serial)
 	if err != nil {
 		desired = zuli.DefaultState()
 	}
-	return !desiredMatchesDevice(desired, st, clockRef)
+	return !desiredMatchesDevice(desired, ls, ls.clockReadAt)
 }
 
 // --- public API -----------------------------------------------------------
@@ -372,19 +464,59 @@ func (h *Hub) computeDiverged(st Snapshot) bool {
 // State renders the full state document.
 func (h *Hub) State() State {
 	h.mu.Lock()
-	st := h.st
-	st.Schedules = append([]DeviceSchedule(nil), h.st.Schedules...)
-	if p := h.st.Power; p != nil {
-		cp := *p
-		st.Power = &cp
-	}
-	if s := h.st.LastSync; s != nil {
-		cp := *s
-		st.LastSync = &cp
-	}
-	connectedKey := h.st.Key
+	scanning := h.scanning
 	auto, autoNote := h.autoEnabled, h.autoNote
+	liveLinks := make([]*link, 0, len(h.links))
+	for _, l := range h.links {
+		if l.alive() {
+			liveLinks = append(liveLinks, l)
+		}
+	}
 	h.mu.Unlock()
+
+	// Canonical registry key per platform address; the live map is keyed by
+	// it so clients can match live entries to registry plugs.
+	byAddr := map[string]string{}
+	for _, p := range h.reg.List() {
+		byAddr[p.Addr] = p.Key()
+	}
+
+	live := map[string]LiveInfo{}
+	for _, l := range liveLinks {
+		l.mu.Lock()
+		ls := l.st
+		l.mu.Unlock()
+		canonical := l.key
+		if k, ok := byAddr[ls.addr]; ok {
+			canonical = k
+		}
+		li := LiveInfo{
+			Key:              canonical,
+			Name:             ls.name,
+			Serial:           ls.serial,
+			On:               ls.on,
+			Brightness:       ls.brightness,
+			Mode:             ls.mode,
+			Version:          ls.version,
+			Schedules:        append([]DeviceSchedule(nil), ls.schedules...),
+			Clock:            ls.clock,
+			LastError:        ls.lastError,
+			Diverged:         h.computeDiverged(l),
+		}
+		if ls.configBrightness != nil {
+			v := *ls.configBrightness
+			li.ConfigBrightness = &v
+		}
+		if ls.power != nil {
+			cp := *ls.power
+			li.Power = &cp
+		}
+		if ls.lastSync != nil {
+			cp := *ls.lastSync
+			li.LastSync = &cp
+		}
+		live[canonical] = li
+	}
 
 	plugs := h.reg.List()
 	// Sort: most recently seen first (List sorts by name; connected plug
@@ -400,38 +532,43 @@ func (h *Hub) State() State {
 			Serial:     p.Serial,
 			Addr:       p.Addr,
 			LastSeen:   p.LastSeen,
-			Connected:  connectedKey != "" && (p.Key() == connectedKey || p.Addr == connectedKey),
+			Connected:  live[p.Key()].Key != "" || live[p.Addr].Key != "",
 			RSSI:       h.rssi[p.Addr],
 			Advertised: h.adv[p.Addr],
 			Power:      p.Power,
 		})
 	}
-	st.Diverged = h.computeDiverged(st)
-	return State{Plugs: out, Snapshot: st, Auto: auto, AutoNote: autoNote, Groups: h.groups.List()}
+	return State{
+		Plugs:    out,
+		Snapshot: Snapshot{Connected: len(live) > 0, Live: live, Scanning: scanning},
+		Auto:     auto,
+		AutoNote: autoNote,
+		Groups:   h.groups.List(),
+	}
 }
 
-// Connect scans for and connects the named plug. It holds scanMu for the
-// whole attempt so background scan windows never overlap the connect's own
-// scan (lock order is always connectMu then scanMu).
+// Connect scans for and connects the named plug, keeping any other plug's
+// live link. It holds scanMu for the whole attempt so background scan
+// windows never overlap the connect's own scan (lock order is always
+// connectM then scanMu).
 func (h *Hub) Connect(key string) error {
 	h.connectM.Lock()
 	defer h.connectM.Unlock()
 	h.scanMu.Lock()
 	defer h.scanMu.Unlock()
-	return h.dispatch(func(ctx context.Context) error {
+	return h.dispatchKey(key, func(ctx context.Context) error {
 		info, ok := h.reg.Find(key)
 		if !ok {
 			return fmt.Errorf("plug %q not in registry", key)
 		}
-		// A plug accepts only one BLE central, so connecting switches away
-		// from whatever link is open. The caller holds connectM, so drop
-		// without re-taking it.
-		h.mu.Lock()
-		old := h.dev
-		h.dev = nil
-		h.mu.Unlock()
-		if old != nil {
-			_ = old.Disconnect()
+		// A plug accepts only one BLE central: drop any stale link to this
+		// same plug before dialling. Other plugs' links stay up. The caller
+		// holds connectM, so drop without re-taking it.
+		if old := h.resolveLink(key); old != nil {
+			h.mu.Lock()
+			delete(h.links, old.key)
+			h.mu.Unlock()
+			_ = old.dev.Disconnect()
 		}
 		dev, err := zuli.Connect(ctx, &zuli.ScanOptions{Timeout: 20 * time.Second, TargetAddr: info.Addr})
 		if err != nil {
@@ -458,104 +595,135 @@ func (h *Hub) Connect(key string) error {
 		if serial != "" {
 			newKey = serial
 		}
+		l := &link{
+			key: newKey,
+			dev: dev,
+			st: liveState{
+				key:    newKey,
+				addr:   info.Addr,
+				name:   info.Name,
+				serial: serial,
+			},
+		}
 		h.mu.Lock()
-		h.dev = dev
-		h.st = Snapshot{Connected: true, Key: newKey, Name: info.Name, Serial: serial}
-		h.clockReadAt = time.Time{}
+		if v, ok := h.links[newKey]; ok && v != l {
+			delete(h.links, newKey)
+			_ = v.dev.Disconnect()
+		}
+		h.links[newKey] = l
 		h.mu.Unlock()
-		if err := h.snapshotInto(ctx); err != nil {
+		if err := h.snapshotInto(ctx, l); err != nil {
 			return err
 		}
 		// Best effort: cache the device configuration so divergence can be
 		// judged right away. A failure leaves it unknown (diverged).
-		_ = h.readDeviceConfigInto(ctx)
+		_ = h.readDeviceConfigInto(ctx, l)
 		// Group membership: migrate stale addr keys and seed/sync this plug
 		// from its group, if it belongs to one. Best effort.
-		_ = h.groupHookOnConnect(ctx, dev, []string{key, info.Addr}, serial)
+		_ = h.groupHookOnConnect(ctx, l, []string{key, info.Addr}, serial)
 		return nil
 	})
 }
 
-// Disconnect releases the current connection and turns auto mode off: a
+// Disconnect releases one plug's connection and turns auto mode off: a
 // deliberate disconnect should not be immediately undone by the supervisor.
 // Re-enable with SetAuto(true).
-func (h *Hub) Disconnect() error {
+func (h *Hub) Disconnect(key string) error {
 	h.mu.Lock()
 	h.autoEnabled = false
 	h.autoNote = ""
 	h.mu.Unlock()
-	return h.dropConnection()
+	return h.dropLink(key)
 }
 
-// dropConnection releases the current connection, if any. Unlike Disconnect
-// it leaves auto mode untouched (used by the supervisor on link failure).
-func (h *Hub) dropConnection() error {
+// dropLink releases one plug's connection, if any. Unlike Disconnect it
+// leaves auto mode untouched (used by the supervisor on link failure).
+func (h *Hub) dropLink(key string) error {
 	h.connectM.Lock()
 	defer h.connectM.Unlock()
-	return h.dispatch(func(ctx context.Context) error {
-		h.mu.Lock()
-		dev := h.dev
-		h.dev = nil
-		h.st = Snapshot{}
-		h.clockReadAt = time.Time{}
-		h.mu.Unlock()
-		if dev == nil {
+	return h.dispatchKey(key, func(ctx context.Context) error {
+		l := h.resolveLink(key)
+		if l == nil {
 			return nil
 		}
-		return dev.Disconnect()
+		h.mu.Lock()
+		delete(h.links, l.key)
+		h.mu.Unlock()
+		return l.dev.Disconnect()
 	})
 }
 
-// On turns the plug on at the given brightness (default: configured brightness).
-func (h *Hub) On(brightness int) error {
+// DisconnectAll releases every live link.
+func (h *Hub) DisconnectAll() error {
+	h.connectM.Lock()
+	defer h.connectM.Unlock()
+	h.mu.Lock()
+	all := make([]*link, 0, len(h.links))
+	for k, l := range h.links {
+		all = append(all, l)
+		delete(h.links, k)
+	}
+	h.mu.Unlock()
+	var firstErr error
+	for _, l := range all {
+		if err := l.dev.Disconnect(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+// On turns one plug on at the given brightness (default: configured
+// brightness). The plug must hold a live link.
+func (h *Hub) On(key string, brightness int) error {
 	if brightness < 0 || brightness > 100 {
 		return fmt.Errorf("brightness %d out of range", brightness)
 	}
-	return h.dispatch(func(ctx context.Context) error {
-		dev := h.current()
-		if dev == nil {
-			return fmt.Errorf("not connected")
+	return h.dispatchKey(key, func(ctx context.Context) error {
+		l, err := h.requireLink(key)
+		if err != nil {
+			return err
 		}
 		if brightness == 0 {
-			cb, err := dev.ConfiguredBrightness(ctx)
+			cb, err := l.dev.ConfiguredBrightness(ctx)
 			if err == nil && cb > 0 {
 				brightness = cb
 			} else {
 				brightness = 100
 			}
 		}
-		if err := dev.On(ctx, brightness); err != nil {
+		if err := l.dev.On(ctx, brightness); err != nil {
 			return err
 		}
-		return h.snapshotInto(ctx)
+		return h.snapshotInto(ctx, l)
 	})
 }
 
-// Off turns the plug off.
-func (h *Hub) Off() error {
-	return h.dispatch(func(ctx context.Context) error {
-		dev := h.current()
-		if dev == nil {
-			return fmt.Errorf("not connected")
-		}
-		if err := dev.Off(ctx); err != nil {
+// Off turns one plug off. The plug must hold a live link.
+func (h *Hub) Off(key string) error {
+	return h.dispatchKey(key, func(ctx context.Context) error {
+		l, err := h.requireLink(key)
+		if err != nil {
 			return err
 		}
-		return h.snapshotInto(ctx)
+		if err := l.dev.Off(ctx); err != nil {
+			return err
+		}
+		return h.snapshotInto(ctx, l)
 	})
 }
 
-// PowerPlug turns one plug on or off, whatever its connection state: the
-// operated plug stays connected afterwards so repeat interactions are
-// instant and auto mode (when on) keeps the link live; a different plug
-// currently connected is switched away first. Auto mode is left untouched.
-// This is the operation the UI's per-plug switch drives, so it always
-// reflects the plug's state without exposing connection plumbing.
+// PowerPlug turns one plug on or off, whatever its connection state: if the
+// plug holds no live link it connects one first and keeps it afterwards, so
+// repeat interactions are instant and auto mode (when on) keeps the link
+// live. Auto mode is left untouched. This is the operation the UI's
+// per-plug switch drives, so it always reflects the plug's state without
+// exposing connection plumbing.
 func (h *Hub) PowerPlug(key string, on bool) error {
 	if _, ok := h.reg.Find(key); !ok {
 		return fmt.Errorf("zuli-hub: plug %q not in registry", key)
 	}
-	res := h.toggleMember(key, on, true)
+	res := h.toggleMember(key, on)
 	if !res.OK {
 		msg := res.Error
 		if msg == "" {
@@ -566,70 +734,73 @@ func (h *Hub) PowerPlug(key string, on bool) error {
 	return nil
 }
 
-// Refresh re-reads live state, version and power telemetry.
-func (h *Hub) Refresh() error {
-	err := h.dispatch(func(ctx context.Context) error {
-		dev := h.current()
-		if dev == nil {
-			return fmt.Errorf("not connected")
-		}
-		if err := h.snapshotInto(ctx); err != nil {
+// Refresh re-reads live state, version and power telemetry for one plug.
+func (h *Hub) Refresh(key string) error {
+	l, err := h.requireLink(key)
+	if err != nil {
+		return err
+	}
+	err = h.dispatchKey(key, func(ctx context.Context) error {
+		if err := h.snapshotInto(ctx, l); err != nil {
 			return err
 		}
-		if v, err := dev.Version(ctx); err == nil {
-			h.mu.Lock()
-			h.st.Version = v
-			h.mu.Unlock()
+		if v, err := l.dev.Version(ctx); err == nil {
+			l.mu.Lock()
+			l.st.version = v
+			l.mu.Unlock()
 		}
-		if p, err := dev.Power(ctx); err == nil {
-			h.mu.Lock()
-			h.st.Power = &Power{CurrentMA: p.CurrentMA, PowerMW: p.PowerMW, PFMilli: p.PFMilli}
-			h.mu.Unlock()
+		if p, err := l.dev.Power(ctx); err == nil {
+			l.mu.Lock()
+			l.st.power = &Power{CurrentMA: p.CurrentMA, PowerMW: p.PowerMW, PFMilli: p.PFMilli}
+			l.mu.Unlock()
 		}
 		return nil
 	})
 	if err == nil {
-		h.mu.Lock()
-		h.lastRefresh = time.Now()
-		h.mu.Unlock()
+		l.mu.Lock()
+		l.st.lastRefresh = time.Now()
+		l.mu.Unlock()
 	}
 	return err
 }
 
-// DeviceSchedules re-reads and caches the configuration stored on the plug
+// DeviceSchedules re-reads and caches the configuration stored on one plug
 // (schedules, configured brightness, clock) and returns its schedules.
-func (h *Hub) DeviceSchedules() ([]DeviceSchedule, error) {
-	err := h.dispatch(func(ctx context.Context) error {
-		dev := h.current()
-		if dev == nil {
-			return fmt.Errorf("not connected")
-		}
-		return h.readDeviceConfigInto(ctx)
-	})
+func (h *Hub) DeviceSchedules(key string) ([]DeviceSchedule, error) {
+	l, err := h.requireLink(key)
 	if err != nil {
 		return nil, err
 	}
-	return h.CachedSchedules(), nil
+	if err := h.dispatchKey(key, func(ctx context.Context) error {
+		return h.readDeviceConfigInto(ctx, l)
+	}); err != nil {
+		return nil, err
+	}
+	return h.CachedSchedules(key), nil
 }
 
-// CachedSchedules returns the last schedules read from the device (may be empty).
-func (h *Hub) CachedSchedules() []DeviceSchedule {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return append([]DeviceSchedule(nil), h.st.Schedules...)
+// CachedSchedules returns the last schedules read from a plug (may be empty).
+func (h *Hub) CachedSchedules(key string) []DeviceSchedule {
+	l := h.resolveLink(key)
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]DeviceSchedule(nil), l.st.schedules...)
 }
 
-// SyncWithReport reconciles the plug with its stored desired state.
-func (h *Hub) SyncWithReport() (SyncReport, error) {
+// SyncWithReport reconciles one plug with its stored desired state.
+func (h *Hub) SyncWithReport(key string) (SyncReport, error) {
 	var report SyncReport
-	err := h.dispatch(func(ctx context.Context) error {
-		dev := h.current()
-		if dev == nil {
-			return fmt.Errorf("not connected")
-		}
-		h.mu.Lock()
-		serial := h.st.Serial
-		h.mu.Unlock()
+	l, err := h.requireLink(key)
+	if err != nil {
+		return report, err
+	}
+	err = h.dispatchKey(key, func(ctx context.Context) error {
+		l.mu.Lock()
+		serial := l.st.serial
+		l.mu.Unlock()
 		if serial == "" {
 			return fmt.Errorf("no serial known; reconnect once to learn it")
 		}
@@ -637,20 +808,21 @@ func (h *Hub) SyncWithReport() (SyncReport, error) {
 		if err != nil {
 			return fmt.Errorf("load desired state: %w", err)
 		}
-		rep, err := zuli.Sync(ctx, dev, desired)
+		rep, err := zuli.Sync(ctx, l.dev, desired)
 		if err != nil {
 			return err
 		}
 		report = syncReportDTO(rep)
-		h.mu.Lock()
-		h.st.LastSync = &report
-		h.mu.Unlock()
-		if err := h.snapshotInto(ctx); err != nil {
+		l.mu.Lock()
+		cp := report
+		l.st.lastSync = &cp
+		l.mu.Unlock()
+		if err := h.snapshotInto(ctx, l); err != nil {
 			return err
 		}
 		// Refresh the cached configuration so divergence reflects the sync.
 		// A re-read failure must not fail an otherwise successful sync.
-		_ = h.readDeviceConfigInto(ctx)
+		_ = h.readDeviceConfigInto(ctx, l)
 		return nil
 	})
 	return report, err
@@ -670,11 +842,11 @@ func (h *Hub) Rename(key, name string) error {
 	if _, err := h.reg.Rename(key, name); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	if h.st.Connected && h.st.Key == key {
-		h.st.Name = name
+	if l := h.resolveLink(key); l != nil {
+		l.mu.Lock()
+		l.st.name = name
+		l.mu.Unlock()
 	}
-	h.mu.Unlock()
 	return nil
 }
 
@@ -686,11 +858,11 @@ func (h *Hub) Desired(key string) (zuli.DesiredState, bool, error) {
 	}
 	serial := info.Serial
 	if serial == "" {
-		h.mu.Lock()
-		if h.st.Connected && h.st.Key == key {
-			serial = h.st.Serial
+		if l := h.resolveLink(key); l != nil {
+			l.mu.Lock()
+			serial = l.st.serial
+			l.mu.Unlock()
 		}
-		h.mu.Unlock()
 	}
 	if serial == "" {
 		return zuli.DefaultState(), false, nil // not connected/know serial yet
@@ -713,11 +885,11 @@ func (h *Hub) SetDesired(key string, st zuli.DesiredState) error {
 	}
 	serial := info.Serial
 	if serial == "" {
-		h.mu.Lock()
-		if h.st.Connected && h.st.Key == key {
-			serial = h.st.Serial
+		if l := h.resolveLink(key); l != nil {
+			l.mu.Lock()
+			serial = l.st.serial
+			l.mu.Unlock()
 		}
-		h.mu.Unlock()
 	}
 	if serial == "" {
 		return fmt.Errorf("connect the plug once before editing its desired state")
@@ -767,25 +939,27 @@ func (h *Hub) scanner(ctx context.Context) {
 		}
 		h.scanMu.Lock()
 		// Connect holds scanMu for its whole attempt, so reaching this point
-		// means no connect is in flight. Re-check connection anyway: the
-		// plug only advertises while disconnected, so skip the window.
+		// means no connect is in flight. Skip the radio scan only when every
+		// registry plug already holds a live link; otherwise a background
+		// window may discover new plugs and refresh RSSI (the Linux HCI
+		// backend multiplexes scanning with existing links).
 		h.mu.Lock()
-		connected := h.dev != nil
+		allLinked := h.allLinkedLocked()
 		h.mu.Unlock()
-		if connected {
+		if allLinked {
 			h.scanMu.Unlock()
 			time.Sleep(scanWindow + scanGap)
 			continue
 		}
 
 		h.mu.Lock()
-		h.st.Scanning = true
+		h.scanning = true
 		h.mu.Unlock()
 		sctx, cancel := context.WithTimeout(ctx, scanWindow+3*time.Second)
 		devs, err := zuli.ScanAll(sctx, &zuli.ScanOptions{Timeout: scanWindow})
 		cancel()
 		h.mu.Lock()
-		h.st.Scanning = false
+		h.scanning = false
 		for _, sd := range devs {
 			h.rssi[sd.Addr] = sd.Advert.RSSI
 			h.adv[sd.Addr] = sd.Advert.Available
@@ -836,15 +1010,14 @@ func (h *Hub) setAutoNote(note string) {
 
 // pickAutoCandidate chooses a plug to auto-connect: prefer ones seen
 // advertising recently, else the most recently seen plug; ignore stale
-// entries. Returns the registry key and display name.
+// entries and plugs that already hold a live link. Returns the registry key
+// and display name, or "" when every plug is linked.
 func (h *Hub) pickAutoCandidate() (string, string) {
 	h.mu.Lock()
-	if h.dev != nil {
-		h.mu.Unlock()
+	defer h.mu.Unlock()
+	if h.allLinkedLocked() {
 		return "", ""
 	}
-	adv := h.adv
-	h.mu.Unlock()
 
 	now := time.Now()
 	var bestKey, bestName string
@@ -853,12 +1026,19 @@ func (h *Hub) pickAutoCandidate() (string, string) {
 	for _, p := range h.reg.List() {
 		score := 0
 		switch {
-		case adv[p.Addr] && now.Sub(p.LastSeen) < advertisedFresh:
+		case h.adv[p.Addr] && now.Sub(p.LastSeen) < advertisedFresh:
 			score = 2
 		case now.Sub(p.LastSeen) < candidateFresh:
 			score = 1
 		}
 		if score == 0 {
+			continue
+		}
+		// Skip plugs that already hold a live link.
+		if l := h.linkLocked(p.Key()); l != nil && l.alive() {
+			continue
+		}
+		if l := h.linkLocked(p.Addr); l != nil && l.alive() {
 			continue
 		}
 		if score > bestScore || (score == bestScore && p.LastSeen.After(bestSeen)) {
@@ -868,29 +1048,61 @@ func (h *Hub) pickAutoCandidate() (string, string) {
 	return bestKey, bestName
 }
 
-// supervisor keeps the UI live: with auto mode on it connects a known plug,
-// syncs its configuration to the stored desired state, and periodically
-// refreshes live telemetry until the link drops or auto mode is turned off.
+// allLinkedLocked reports whether every registry plug holds a live link.
+// An empty registry is not "all linked" (there may be plugs to discover).
+// Caller holds h.mu.
+func (h *Hub) allLinkedLocked() bool {
+	plugs := h.reg.List()
+	if len(plugs) == 0 {
+		return false
+	}
+	for _, p := range plugs {
+		l := h.linkLocked(p.Key())
+		if l == nil || !l.alive() {
+			return false
+		}
+	}
+	return true
+}
+
+// sweepDeadLinks removes links whose BLE connection dropped, so callers and
+// the UI see a consistent picture even with auto mode off.
+func (h *Hub) sweepDeadLinks() {
+	h.mu.Lock()
+	for k, l := range h.links {
+		if !l.alive() {
+			delete(h.links, k)
+		}
+	}
+	h.mu.Unlock()
+}
+
+// supervisor keeps the UI live: with auto mode on it connects known plugs,
+// syncs their configuration to the stored desired state, and periodically
+// refreshes live telemetry. Dead links are swept regardless of auto mode.
 func (h *Hub) supervisor(ctx context.Context) {
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		h.sweepDeadLinks()
 		h.mu.Lock()
-		auto, connected := h.autoEnabled, h.dev != nil
-		lastRefresh := h.lastRefresh
+		auto := h.autoEnabled
+		nLinks := len(h.links)
 		h.mu.Unlock()
 
 		if auto {
 			switch {
-			case connected:
-				if time.Since(lastRefresh) >= autoRefreshEvery {
-					h.autoCycle(ctx)
-				}
 			case h.connectInProgress():
 				// a manual connect is running; wait for it to settle
 			default:
-				h.autoConnectCycle(ctx)
+				// Bring up any unlinked plugs first, then keep existing
+				// links' telemetry fresh.
+				if _, name := h.pickAutoCandidate(); name != "" {
+					h.autoConnectCycle(ctx)
+				} else if nLinks > 0 {
+					h.autoCycle(ctx)
+				}
 			}
 		}
 
@@ -900,11 +1112,21 @@ func (h *Hub) supervisor(ctx context.Context) {
 	}
 }
 
-// autoConnectCycle tries one auto-connect plus initial bring-up.
+// autoConnectCycle brings up one unlinked plug: auto-connect, initial
+// bring-up and config sync. Plugs that already hold a live link are skipped
+// by pickAutoCandidate; when all are linked the note reflects that.
 func (h *Hub) autoConnectCycle(ctx context.Context) {
 	key, name := h.pickAutoCandidate()
 	if key == "" {
-		h.setAutoNote("scanning for plugs…")
+		h.mu.Lock()
+		allLinked := h.allLinkedLocked()
+		n := len(h.reg.List())
+		h.mu.Unlock()
+		if allLinked {
+			h.setAutoNote(fmt.Sprintf("all %d plugs linked", n))
+		} else {
+			h.setAutoNote("scanning for plugs…")
+		}
 		return
 	}
 	h.setAutoNote("auto-connecting to " + name + "…")
@@ -919,7 +1141,6 @@ func (h *Hub) autoConnectCycle(ctx context.Context) {
 	}
 	h.mu.Lock()
 	h.autoBackoff = autoBackoffStart
-	h.lastRefresh = time.Now()
 	h.mu.Unlock()
 	if !h.autoMode() {
 		return // user disconnected or toggled auto off while we were connecting
@@ -929,13 +1150,13 @@ func (h *Hub) autoConnectCycle(ctx context.Context) {
 	// already cached the device configuration (schedules, brightness, clock).
 	h.setAutoNote("reading live state…")
 	h.broadcast()
-	if err := h.Refresh(); err != nil {
+	if err := h.Refresh(key); err != nil {
 		h.setAutoNote("read failed: " + err.Error())
 	}
 	h.setAutoNote("syncing configuration…")
 	h.broadcast()
 	// The registry entry may have been re-keyed addr→serial during connect.
-	desiredKey := h.connectedKey()
+	desiredKey := h.linkKeyFor(key)
 	if desiredKey == "" {
 		desiredKey = key
 	}
@@ -948,7 +1169,7 @@ func (h *Hub) autoConnectCycle(ctx context.Context) {
 			return
 		}
 	}
-	if _, err := h.SyncWithReport(); err != nil {
+	if _, err := h.SyncWithReport(desiredKey); err != nil {
 		h.setAutoNote("auto-sync failed: " + err.Error())
 	} else {
 		h.setAutoNote("live · configuration synced")
@@ -956,17 +1177,43 @@ func (h *Hub) autoConnectCycle(ctx context.Context) {
 	h.broadcast()
 }
 
-// autoCycle periodically refreshes a connected plug; a failed read means the
-// link is gone, so drop it and let the backoff retry.
+// autoCycle refreshes the first live link that is due (not refreshed for
+// autoRefreshEvery); a failed read means that link is gone, so drop it and
+// let the backoff retry. Other links are left alone.
 func (h *Hub) autoCycle(ctx context.Context) {
+	h.mu.Lock()
+	var dueKey string
+	for k, l := range h.links {
+		l.mu.Lock()
+		due := time.Since(l.st.lastRefresh) >= autoRefreshEvery
+		l.mu.Unlock()
+		if due {
+			dueKey = k
+			break
+		}
+	}
+	h.mu.Unlock()
+	if dueKey == "" {
+		return // all links refreshed recently
+	}
 	h.setAutoNote("refreshing…")
 	h.broadcast()
-	if err := h.Refresh(); err != nil {
+	l := h.resolveLink(dueKey)
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	name := l.st.name
+	l.mu.Unlock()
+	if name == "" {
+		name = dueKey
+	}
+	if err := h.Refresh(dueKey); err != nil {
 		h.mu.Lock()
 		h.autoBackoff = min(h.autoBackoff*2, autoBackoffMax)
 		h.mu.Unlock()
-		_ = h.dropConnection()
-		h.setAutoNote(fmt.Sprintf("link lost (%v); retrying in %s", err, h.backoff()))
+		_ = h.dropLink(dueKey)
+		h.setAutoNote(fmt.Sprintf("%s link lost (%v); retrying in %s", name, err, h.backoff()))
 		h.broadcast()
 		return
 	}
@@ -984,11 +1231,14 @@ func (h *Hub) backoff() time.Duration {
 	return h.autoBackoff
 }
 
-// connectedKey returns the registry key of the currently connected plug.
-func (h *Hub) connectedKey() string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.st.Key
+// linkKeyFor returns the registry key a plug's link is currently stored
+// under (it may have been re-keyed addr → serial during connect), or "".
+func (h *Hub) linkKeyFor(key string) string {
+	l := h.resolveLink(key)
+	if l == nil {
+		return ""
+	}
+	return l.key
 }
 
 // autoMode reports whether auto mode is enabled.

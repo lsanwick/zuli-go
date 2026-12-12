@@ -25,7 +25,7 @@ class FakeEventSource {  static CONNECTING = 0
 
 const emptyState = {
   plugs: [],
-  snapshot: { connected: false, on: false, brightness: 0, mode: 0, scanning: true },
+  snapshot: { connected: false, live: {}, scanning: true },
 }
 
 describe('App', () => {
