@@ -5,14 +5,14 @@ import Foundation
 
 // MARK: - Actions
 
-public enum ScheduleAction: UInt8, Equatable {
+public enum ScheduleAction: UInt8, Equatable, Sendable {
     case on = 0x01
     case off = 0x02
 }
 
 /// Monday-first weekday index (0 = Monday … 6 = Sunday), matching zcs.py
 /// and the Go representation.
-public enum Weekday: Int, CaseIterable, Equatable {
+public enum Weekday: Int, CaseIterable, Equatable, Sendable {
     case monday = 0, tuesday, wednesday, thursday, friday, saturday, sunday
 }
 
@@ -43,7 +43,7 @@ public func weekdaysMonday(_ mask: UInt8) -> Set<Weekday> {
 /// `weekdays` is a Sunday-first bitmask (bit 0 = Sunday); 0x7f = every day.
 /// The device assigns the trailing schedule-id byte; treat the whole record
 /// content (minus id/schedule-id) as the identity.
-public struct ScheduleRecord: Equatable {
+public struct ScheduleRecord: Equatable, Sendable {
     public var action: ScheduleAction
     public var hour: UInt8
     public var minute: UInt8
@@ -108,7 +108,7 @@ public struct ScheduleRecord: Equatable {
 
 /// Decoded 0x30 response: count of stored schedules, maximum capacity,
 /// generation byte and an opaque content hash tail.
-public struct ScheduleInfo: Equatable {
+public struct ScheduleInfo: Equatable, Sendable {
     public var count: UInt8
     public var max: UInt8
     public var gen: UInt8

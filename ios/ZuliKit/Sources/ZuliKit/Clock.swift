@@ -5,7 +5,7 @@ import Foundation
 
 /// The device clock. The plug has no timezone awareness; it keeps whatever
 /// it was last set to (or the factory default 2015-06-22 when unset).
-public struct ClockTime: Equatable {
+public struct ClockTime: Equatable, Sendable {
     /// Big-endian u16 on the wire.
     public var year: UInt16
     public var month: UInt8

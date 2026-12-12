@@ -58,7 +58,7 @@ public enum ZuliOpcode {
 }
 
 /// Mode values for modeSet/modeGet.
-public enum ZuliMode: UInt8 {
+public enum ZuliMode: UInt8, Sendable {
     case appliance = 0
     case dimmable = 1
 }
@@ -66,7 +66,7 @@ public enum ZuliMode: UInt8 {
 // MARK: - Status & errors
 
 /// Status is the second byte of every command-pipe response.
-public enum ZuliStatus: UInt8, CaseIterable, CustomStringConvertible {
+public enum ZuliStatus: UInt8, CaseIterable, CustomStringConvertible, Sendable {
     case success = 0x00
     /// Attribute byte constraint violation.
     case constraint = 0x02
@@ -94,7 +94,7 @@ public enum ZuliStatus: UInt8, CaseIterable, CustomStringConvertible {
 }
 
 /// Errors from the Zuli protocol codec.
-public enum ZuliError: Error, Equatable {
+public enum ZuliError: Error, Equatable, Sendable {
     /// A response was shorter than the format allows.
     case shortResponse(Data)
     /// The device replied with a non-success status for an operation.
@@ -103,6 +103,8 @@ public enum ZuliError: Error, Equatable {
     case invalidScheduleRecord(Data)
     /// Brightness outside 0…100.
     case brightnessOutOfRange(Int)
+    /// A response payload did not match the expected format.
+    case invalidResponse(String)
     /// The command pipe characteristic was not found on the device.
     case commandPipeMissing
     /// The serial characteristic was not found on the device.
@@ -165,7 +167,7 @@ public func modeSetPacket(_ mode: ZuliMode) -> Data {
 
 /// A decoded 0x14 READ response: `14 00 [cur] [set] 80 00 fa 80 00 fa` —
 /// cur = current brightness (0 = off), set = configured brightness.
-public struct PlugReading: Equatable {
+public struct PlugReading: Equatable, Sendable {
     public var on: Bool
     /// Current brightness, 0 = off.
     public var currentBrightness: UInt8
@@ -185,7 +187,7 @@ public func parseReadResponse(_ resp: Data) throws -> PlugReading {
 
 /// A decoded power-meter reading. Verified against a 5.3 W lamp: power
 /// scales with dim level; the plug's last payload byte is ADC noise.
-public struct PowerReading: Equatable {
+public struct PowerReading: Equatable, Sendable {
     /// RMS current, mA (big-endian u16, payload[0:2]).
     public var currentMA: UInt16
     /// Active power, mW (big-endian 24-bit, payload[2:5]).
@@ -212,6 +214,27 @@ public func parsePower(_ resp: Data) throws -> PowerReading {
         | UInt16(payload[payload.startIndex + 6])
     return PowerReading(currentMA: currentMA, powerMW: powerMW,
                         pfMilli: pfMilli, rawPayload: payload)
+}
+
+/// Formats a raw version payload (resp[2:]) like zcs.py: for 3–4 bytes
+/// `major.minor.…`; for 7 bytes `a.b.c.d (HW: e.f, Other: g)`.
+public func versionString(_ parts: [UInt8]) -> String {
+    let strs = parts.map(String.init)
+    switch parts.count {
+    case 3, 4:
+        return strs.joined(separator: ".")
+    case 7:
+        return "\(strs[0...3].joined(separator: ".")) (HW: \(strs[4]).\(strs[5]), Other: \(strs[6]))"
+    default:
+        return strs.joined(separator: ".")
+    }
+}
+
+/// Hex rendering for error messages (matches Go's `%x`).
+extension Data {
+    public var hex: String {
+        map { String(format: "%02x", $0) }.joined()
+    }
 }
 
 /// Decodes a get-mode response.
@@ -265,7 +288,7 @@ public func attributePayload(brightness: Int) throws -> Data {
 // MARK: - Advertisement decoding
 
 /// Data decoded from the manufacturer advertisement.
-public struct AdvertData: Equatable {
+public struct AdvertData: Equatable, Sendable {
     public var name: String
     /// 0…100; 0 means off. Only valid when `available` is true.
     public var brightness: Int
