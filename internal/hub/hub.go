@@ -423,6 +423,16 @@ func (h *Hub) Connect(key string) error {
 		if !ok {
 			return fmt.Errorf("plug %q not in registry", key)
 		}
+		// A plug accepts only one BLE central, so connecting switches away
+		// from whatever link is open. The caller holds connectM, so drop
+		// without re-taking it.
+		h.mu.Lock()
+		old := h.dev
+		h.dev = nil
+		h.mu.Unlock()
+		if old != nil {
+			_ = old.Disconnect()
+		}
 		dev, err := zuli.Connect(ctx, &zuli.ScanOptions{Timeout: 20 * time.Second, TargetAddr: info.Addr})
 		if err != nil {
 			return err
@@ -535,18 +545,17 @@ func (h *Hub) Off() error {
 	})
 }
 
-// PowerPlug turns one plug on or off, whatever its connection state:
-// a connected plug is toggled in place; a disconnected one is connected,
-// toggled, then disconnected (same shape as group member power). Auto
-// mode is turned off: this is a deliberate manual action. This is the
-// operation the UI's per-plug switch drives, so it always reflects the
-// plug's state without exposing connection plumbing.
+// PowerPlug turns one plug on or off, whatever its connection state: the
+// operated plug stays connected afterwards so repeat interactions are
+// instant and auto mode (when on) keeps the link live; a different plug
+// currently connected is switched away first. Auto mode is left untouched.
+// This is the operation the UI's per-plug switch drives, so it always
+// reflects the plug's state without exposing connection plumbing.
 func (h *Hub) PowerPlug(key string, on bool) error {
 	if _, ok := h.reg.Find(key); !ok {
 		return fmt.Errorf("zuli-hub: plug %q not in registry", key)
 	}
-	h.disableAutoForManualOp()
-	res := h.toggleMember(key, on)
+	res := h.toggleMember(key, on, true)
 	if !res.OK {
 		msg := res.Error
 		if msg == "" {

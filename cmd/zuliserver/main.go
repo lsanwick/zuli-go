@@ -231,12 +231,11 @@ func keyFrom(r *http.Request) string { return r.PathValue("key") }
 
 func (s *server) handleConnect(w http.ResponseWriter, r *http.Request) error {
 	key := keyFrom(r)
-	if s.hub.State().Snapshot.Connected {
-		return &apiErr{status: http.StatusConflict, msg: "another plug is connected; disconnect first"}
-	}
 	if _, ok := s.hub.FindPlug(key); !ok {
 		return &apiErr{status: http.StatusNotFound, msg: fmt.Sprintf("plug %q not in registry", key)}
 	}
+	// Connecting switches away from any currently connected plug: a plug
+	// holds only one BLE central, and the hub owns the single connection.
 	if err := s.hub.Connect(key); err != nil {
 		return err
 	}

@@ -123,7 +123,7 @@ func (h *Hub) GroupPower(name string, on bool) ([]GroupResult, error) {
 	h.disableAutoForManualOp()
 	var results []GroupResult
 	for _, m := range g.Members {
-		results = append(results, h.toggleMember(m, on))
+		results = append(results, h.toggleMember(m, on, false))
 	}
 	return results, nil
 }
@@ -175,9 +175,12 @@ func (h *Hub) pushGroupSchedules(member string, schedules []zuli.Schedule) Group
 	return res
 }
 
-// toggleMember turns one member on or off, connecting and disconnecting it
-// if it was not already connected.
-func (h *Hub) toggleMember(member string, on bool) GroupResult {
+// toggleMember turns one member on or off, connecting it first if needed.
+// With stay=true (single-plug power) the link is kept afterwards so repeat
+// interactions are instant; with stay=false (group operations) the member is
+// disconnected again after the toggle, since a group walks every member in
+// turn and only one plug can hold the single BLE connection.
+func (h *Hub) toggleMember(member string, on, stay bool) GroupResult {
 	res := GroupResult{Member: member}
 	info, ok := h.reg.Find(member)
 	if !ok {
@@ -187,6 +190,7 @@ func (h *Hub) toggleMember(member string, on bool) GroupResult {
 	res.Name = info.Name
 	wasConnected := h.connectedKey() == member
 	if !wasConnected {
+		// Connect switches away from any currently connected plug.
 		if err := h.Connect(member); err != nil {
 			res.Error = err.Error()
 			return res
@@ -200,12 +204,12 @@ func (h *Hub) toggleMember(member string, on bool) GroupResult {
 	}
 	if err != nil {
 		res.Error = err.Error()
-		if !wasConnected {
-			_ = h.Disconnect()
+		if !stay && !wasConnected {
+			_ = h.dropConnection()
 		}
 		return res
 	}
-	if !wasConnected {
+	if !stay && !wasConnected {
 		if err := h.Disconnect(); err != nil {
 			res.Error = err.Error()
 			return res

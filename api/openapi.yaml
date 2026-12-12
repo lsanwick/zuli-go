@@ -75,8 +75,9 @@ paths:
       summary: Connect to a plug
       description: |
         Scans for and connects the named plug, learns its serial (migrating
-        its registry entry), and reads its initial state. Fails if another
-        plug is already connected — disconnect first.
+        its registry entry), and reads its initial state. A plug holds only
+        one BLE central, so connecting switches away from any plug that is
+        already connected.
       operationId: connectPlug
       parameters:
         - $ref: "#/components/parameters/key"
@@ -157,8 +158,9 @@ paths:
       summary: Turn the plug on or off, connecting if needed
       description: |
         Drives the UI's per-plug switch. A connected plug is toggled in
-        place; a disconnected one is connected, toggled, then disconnected.
-        Auto mode is turned off, as with other manual power actions.
+        place; a disconnected one is connected (switching away from any
+        plug currently connected) and stays connected afterwards so repeat
+        interactions are instant. Auto mode is left untouched.
       operationId: plugPower
       parameters:
         - $ref: "#/components/parameters/key"
