@@ -49,6 +49,8 @@ public enum ZuliSyncError: Error, Equatable {
     }
 }
 
+extension ZuliSyncError: LocalizedError {}
+
 /// Applies a DesiredState to a connected `ZuliPlugSession` (port of Go
 /// `Syncer`). Idempotent: a second Sync with unchanged state is a no-op.
 public struct ZuliSyncer: Sendable {

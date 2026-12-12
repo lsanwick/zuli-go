@@ -27,3 +27,34 @@ public enum ZuliBLEError: Error, Equatable {
     /// The characteristic is not connected.
     case characteristicNotFound(String)
 }
+
+extension ZuliBLEError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .bluetoothUnavailable(let reason):
+            "Bluetooth unavailable: \(reason)"
+        case .bluetoothUnauthorized:
+            "Bluetooth access was denied. Enable it in Settings › ZuliiOS."
+        case .scanTimeout:
+            "No Zuli Smartplug advertisement arrived in time."
+        case .connectionFailed(let reason):
+            "Connection failed: \(reason)"
+        case .discoveryFailed(let reason):
+            "Service discovery failed: \(reason)"
+        case .peripheralNotFound:
+            "The scanned plug is no longer known to Bluetooth."
+        case .commandPipeMissing:
+            "This device has no Zuli command pipe — not a Smartplug?"
+        case .writeFailed(let reason):
+            "Write failed: \(reason)"
+        case .readFailed(let reason):
+            "Read failed: \(reason)"
+        case .operationTimeout:
+            "The operation timed out."
+        case .notConnected:
+            "Not connected to a plug."
+        case .characteristicNotFound(let key):
+            "Characteristic \(key) not found on the device."
+        }
+    }
+}

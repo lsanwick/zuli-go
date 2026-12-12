@@ -19,7 +19,7 @@ struct ContentView: View {
                 }
                 .alert("Bluetooth error", isPresented: .constant(controller.lastError != nil),
                        presenting: controller.lastError) { _ in
-                    Button("OK") { }
+                    Button("OK") { controller.clearError() }
                 } message: { message in
                     Text(message)
                 }

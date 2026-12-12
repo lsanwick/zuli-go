@@ -26,6 +26,9 @@ final class PlugController {
     private var session: ZuliPlugSession?
     private(set) var connectionState: ConnectionState = .idle
     private(set) var lastError: String?
+    /// Human-readable connect stage ("Scanning for the plug…",
+    /// "Connecting…", "Syncing…", …) for progress display and diagnosis.
+    private(set) var connectPhase: String?
     private(set) var serial: String?
 
     // Live data ------------------------------------------------------------
@@ -74,23 +77,33 @@ final class PlugController {
         let newSession = ZuliPlugSession()
         session = newSession
         do {
-            try await newSession.connect()
+            try await newSession.connect(peripheralID: plug.id) { [weak self] phase in
+                Task { @MainActor in self?.connectPhase = phase }
+            }
+            connectPhase = "Reading serial…"
             let s = try await newSession.serial()
             serial = s
             desired = loadDesired(for: s)
 
+            connectPhase = "Syncing…"
             connectionState = .syncing
             lastSync = try await ZuliSyncer().sync(newSession, desired: desired)
 
+            connectPhase = nil
             connectionState = .connected
             startPolling(newSession)
         } catch {
             lastError = Self.describe(error)
+            connectPhase = nil
             await newSession.disconnect()
             session = nil
-            connectionState = connectionState == .syncing || connectionState == .connecting
-                ? .idle : .idle
+            connectionState = .idle
         }
+    }
+
+    /// Clears the last error (e.g. when the user dismisses the alert).
+    func clearError() {
+        lastError = nil
     }
 
     func disconnect() async {

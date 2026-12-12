@@ -37,7 +37,18 @@ public actor ZuliPlugSession {
 
     /// Scans for a plug and connects, retrying the whole dial+discover step
     /// up to `retries` times (mirrors Go `zuli.Connect`).
-    public func connect(scanTimeout: TimeInterval = 10,
+    ///
+    /// When `peripheralID` is given (from a scan snapshot), the peripheral
+    /// is re-fetched by identifier and connected directly — no rescanning,
+    /// and guaranteed to be the plug the user tapped. Scanning is only used
+    /// as a fallback when the identifier can't be resolved.
+    ///
+    /// `onPhase` reports the current stage (scanning / connecting /
+    /// discovering services) so callers can show progress or diagnose a
+    /// stall; it is invoked synchronously from this actor.
+    public func connect(peripheralID: UUID? = nil,
+                        onPhase: (@Sendable (String) -> Void)? = nil,
+                        scanTimeout: TimeInterval = 10,
                         connectTimeout: TimeInterval = 15,
                         retries: Int = 3,
                         retryDelay: TimeInterval = 0.3) async throws {
@@ -45,6 +56,7 @@ public actor ZuliPlugSession {
         state = .connecting
         central.start()
         do {
+            onPhase?("Waiting for Bluetooth…")
             try await central.waitForPoweredOn()
         } catch {
             state = .idle
@@ -54,21 +66,33 @@ public actor ZuliPlugSession {
         var lastError: Error?
         for attempt in 1...max(1, retries) {
             do {
-                let scanned = try await central.discoverOne(name: zuliAdvertisedName, timeout: scanTimeout)
-                lastAdvertisement = scanned.advert
-                try await central.connect(scanned.peripheralID, timeout: connectTimeout)
-                try await central.discoverProfile(scanned.peripheralID)
-                guard central.characteristicKeys(scanned.peripheralID).contains(ZuliCharKeys.commandPipe) else {
-                    central.cancelConnection(scanned.peripheralID)
+                let suffix = attempt > 1 ? " (attempt \(attempt) of \(retries))" : ""
+                var pid: UUID?
+                if let target = peripheralID, central.retrieve(target) {
+                    pid = target
+                    onPhase?("Connecting…" + suffix)
+                } else {
+                    onPhase?("Scanning for the plug…" + suffix)
+                    let scanned = try await central.discoverOne(name: zuliAdvertisedName, timeout: scanTimeout)
+                    lastAdvertisement = scanned.advert
+                    pid = scanned.peripheralID
+                    onPhase?("Connecting…" + suffix)
+                }
+                guard let pid else { throw ZuliBLEError.peripheralNotFound }
+                try await central.connect(pid, timeout: connectTimeout)
+                onPhase?("Discovering services…" + suffix)
+                try await central.discoverProfile(pid)
+                guard central.characteristicKeys(pid).contains(ZuliCharKeys.commandPipe) else {
+                    central.cancelConnection(pid)
                     throw ZuliBLEError.commandPipeMissing
                 }
-                peripheralID = scanned.peripheralID
+                self.peripheralID = pid
                 state = .connected
                 return
             } catch {
                 lastError = error
-                if let pid = peripheralID { central.cancelConnection(pid) }
-                peripheralID = nil
+                if let pid = self.peripheralID { central.cancelConnection(pid) }
+                self.peripheralID = nil
                 state = .idle
                 if attempt < retries {
                     try? await Task.sleep(for: .seconds(retryDelay))

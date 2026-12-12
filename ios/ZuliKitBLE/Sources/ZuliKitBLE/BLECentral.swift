@@ -173,6 +173,21 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
         withLock { manager?.stopScan() }
     }
 
+    /// Re-fetches a previously seen peripheral by identifier. Identifiers
+    /// are stable per physical peripheral within one app, so a `UUID` from
+    /// a scan snapshot can be resolved on a fresh central without scanning.
+    /// Returns false when the identifier is unknown to the stack (yet).
+    func retrieve(_ pid: UUID) -> Bool {
+        withLock {
+            guard let manager else { return false }
+            if let p = manager.retrievePeripherals(withIdentifiers: [pid]).first {
+                peripherals[pid] = p
+                return true
+            }
+            return false
+        }
+    }
+
     // MARK: Connect / profile
 
     func connect(_ pid: UUID, timeout: TimeInterval) async throws {

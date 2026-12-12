@@ -8,6 +8,7 @@ struct PlugDetailView: View {
 
     var body: some View {
         List {
+            errorSection
             statusSection
             controlSection
             powerSection
@@ -26,10 +27,28 @@ struct PlugDetailView: View {
     }
 
     private var serialTitle: String {
-        controller.serial ?? "Connecting…"
+        if let serial = controller.serial { return serial }
+        if controller.lastError != nil { return "Not connected" }
+        return controller.connectPhase ?? "Connecting…"
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private var errorSection: some View {
+        if let error = controller.lastError {
+            Section {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                Button("Retry") {
+                    Task { await controller.connect(plug) }
+                }
+                Button("Done", role: .cancel) {
+                    controller.clearError()
+                }
+            }
+        }
+    }
 
     private var statusSection: some View {
         Section("Status") {
@@ -37,9 +56,11 @@ struct PlugDetailView: View {
             case .idle:
                 Label("Disconnected", systemImage: "circle")
             case .connecting:
-                Label("Connecting…", systemImage: "antenna.radiowaves.left.and.right")
+                Label(controller.connectPhase ?? "Connecting…",
+                      systemImage: "antenna.radiowaves.left.and.right")
             case .syncing:
-                Label("Syncing…", systemImage: "arrow.triangle.2.circlepath")
+                Label(controller.connectPhase ?? "Syncing…",
+                      systemImage: "arrow.triangle.2.circlepath")
             case .connected:
                 if let r = controller.reading {
                     LabeledContent("Plug", value: r.on ? "On" : "Off")
