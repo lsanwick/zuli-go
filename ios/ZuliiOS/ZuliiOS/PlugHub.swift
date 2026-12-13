@@ -39,6 +39,9 @@ final class PlugHub {
     func activate() {
         guard !isActive else { return }
         isActive = true
+        #if DEBUG
+        loadDemoPlugsIfRequested()
+        #endif
         scanner.start()
         scanTask = Task { [weak self] in
             guard let self else { return }
@@ -64,6 +67,37 @@ final class PlugHub {
             }
         }
     }
+
+    #if DEBUG
+    /// `-demoPlugs` launch argument: fake plugs for UI work in the simulator.
+    func loadDemoPlugsIfRequested() {
+        guard ProcessInfo.processInfo.arguments.contains("-demoPlugs"), plugs.isEmpty else { return }
+        let weekdays = [true, true, true, true, true, false, false]
+        let demos: [(String, String, Bool, Int, Double, Int, [DesiredSchedule])] = [
+            ("Living room lamp", "lamp.floor", true, 80, 42.3, -58,
+             DesiredSchedule.pair(startHour: 18, startMinute: 0, endHour: 23, endMinute: 30,
+                                  days: Array(repeating: true, count: 7), enabled: true)
+             + [DesiredSchedule(action: .off, hour: 2, minute: 0)]),
+            ("Desk", "lamp.desk", false, 100, 0, -74,
+             DesiredSchedule.pair(startHour: 7, startMinute: 30, endHour: 9, endMinute: 0,
+                                  days: weekdays, enabled: true)),
+            ("Porch lights", "sparkles", true, 100, 6.4, -88,
+             DesiredSchedule.pair(startHour: 21, startMinute: 0, endHour: 6, endMinute: 0,
+                                  days: Array(repeating: true, count: 7), enabled: false)),
+        ]
+        for (i, d) in demos.enumerated() {
+            var advert = AdvertData(name: zuliAdvertisedName, brightness: d.2 ? d.3 : 0, available: true, rssi: d.5)
+            advert.raw = Data()
+            let p = PlugModel(plug: DiscoveredPlug(peripheralID: UUID(), advertisement: advert),
+                              store: store, names: names)
+            p.debugPopulate(serial: "ZSPDEMO\(i)", name: d.0, icon: d.1, on: d.2, brightness: d.3,
+                            watts: d.4, rssi: d.5,
+                            desired: DesiredState(schedules: d.6, brightness: d.3, clockSync: true))
+            byID[p.id] = p
+            plugs.append(p)
+        }
+    }
+    #endif
 
     /// App went to the background: release every plug.
     func deactivate() async {

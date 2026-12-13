@@ -354,21 +354,16 @@ final class PlugModel: Identifiable {
 
     func setConfiguredBrightness(_ value: Int) { desired.brightness = value }
     func setClockSync(_ value: Bool) { desired.clockSync = value }
-    var canAddSchedule: Bool { desired.schedules.count < zuliMaxSchedules }
     var hasUnsavedChanges: Bool { desired != savedDesired }
 
-    func addSchedule(_ schedule: DesiredSchedule) {
-        desired.schedules.append(schedule)
-    }
+    /// Schedules grouped as on/off pairs and singles.
+    var scheduleItems: [ScheduleItem] { desired.scheduleItems }
+    var freeScheduleSlots: Int { desired.freeScheduleSlots }
 
-    func removeSchedule(at index: Int) {
-        guard desired.schedules.indices.contains(index) else { return }
-        desired.schedules.remove(at: index)
-    }
-
-    func updateSchedule(at index: Int, with updated: DesiredSchedule) {
-        guard desired.schedules.indices.contains(index) else { return }
-        desired.schedules[index] = updated
+    /// Replaces a schedule item's records (append when `item` is nil,
+    /// delete with no records).
+    func replaceSchedule(_ item: ScheduleItem?, with records: [DesiredSchedule]) {
+        desired.replace(item, with: records)
     }
 
     func discardDesiredEdits() {
@@ -442,3 +437,34 @@ final class PlugModel: Identifiable {
         }
     }
 }
+
+#if DEBUG
+extension PlugModel {
+    /// Fills in a fake connected plug for UI work in the simulator (no
+    /// Bluetooth there). Launch with `-demoPlugs`. Debug builds only.
+    func debugPopulate(serial: String, name: String, icon: String, on: Bool,
+                       brightness: Int, watts: Double, rssi: Int, desired: DesiredState) {
+        self.serial = serial
+        customName = name
+        self.icon = icon
+        link = .connected
+        reading = PlugReading(on: on, currentBrightness: on ? UInt8(brightness) : 0,
+                              configuredBrightness: UInt8(brightness))
+        power = (try? parsePower(Data([0x20, 0x00] + Self.powerBytes(watts))))
+        liveRSSI = rssi
+        self.desired = desired
+        savedDesired = desired
+        deviceInfo = DeviceInfo(firmware: "0.9.5.0", mode: .dimmable, clock: .now)
+        lastSync = SyncReport()
+    }
+
+    private static func powerBytes(_ watts: Double) -> [UInt8] {
+        // Layout per parsePower: mA (u16 BE), mW (u24 BE), pf×1000 (u16 BE).
+        let mw = UInt32(watts * 1000)
+        let ma = UInt16(min(65535, watts / 120 * 1000))
+        return [UInt8(ma >> 8), UInt8(ma & 0xff),
+                UInt8((mw >> 16) & 0xff), UInt8((mw >> 8) & 0xff), UInt8(mw & 0xff),
+                0x03, 0xae]
+    }
+}
+#endif

@@ -156,8 +156,15 @@ optimistic; settings save on the phone and sync in the background. The first
 time a plug is seen, its current schedules/brightness are *adopted* as the
 desired state rather than replaced with defaults.
 Also: per-plug name and icon (keyed by serial; pencil rename in the plug
-header), watts in the list, signal shown as bars + a word (live link RSSI
+header), watts in the list, schedules edited as on/off windows by default (stored
+as an adjacent on+off record pair, the web UI's convention; overnight
+windows shift the off timer's days forward a day; "only on"/"only off"
+timers still supported), signal shown as bars + a word (live link RSSI
 while connected), dimmable/appliance mode, firmware/clock info, haptics.
+
+Debug builds accept a `-demoPlugs` launch argument that fills the list with
+fake connected plugs, for UI work in the simulator (which has no Bluetooth):
+`xcrun simctl launch <device> com.zuli.ZuliiOS -demoPlugs`.
 
 Original scope:
 - Screens: scan list → plug detail (on/off toggle, brightness slider, live

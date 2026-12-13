@@ -127,3 +127,74 @@ import ZuliKit
     #expect(st.schedules[0].allWeekdays)
     try st.validate()
 }
+
+@Test func scheduleItemsGroupAdjacentOnOff() {
+    let st = DesiredState(schedules: [
+        DesiredSchedule(action: .on, hour: 18, minute: 0),
+        DesiredSchedule(action: .off, hour: 22, minute: 0),
+        DesiredSchedule(action: .off, hour: 23, minute: 0),
+        DesiredSchedule(action: .on, hour: 6, minute: 0),
+    ], brightness: 100, clockSync: true)
+    #expect(st.scheduleItems == [.pair(on: 0, off: 1), .single(2), .single(3)])
+}
+
+@Test func replaceKeepsPairAdjacentAndAppends() {
+    var st = DesiredState(schedules: [
+        DesiredSchedule(action: .off, hour: 23, minute: 0),
+        DesiredSchedule(action: .on, hour: 18, minute: 0),
+        DesiredSchedule(action: .off, hour: 22, minute: 0),
+    ], brightness: 100, clockSync: true)
+    // Turn the single into a pair.
+    st.replace(.single(0), with: [DesiredSchedule(action: .on, hour: 7, minute: 0),
+                                  DesiredSchedule(action: .off, hour: 8, minute: 0)])
+    #expect(st.scheduleItems == [.pair(on: 0, off: 1), .pair(on: 2, off: 3)])
+    // Turn a pair into a single.
+    st.replace(.pair(on: 2, off: 3), with: [DesiredSchedule(action: .off, hour: 1, minute: 0)])
+    #expect(st.schedules.count == 3)
+    st.replace(nil, with: [DesiredSchedule(action: .on, hour: 5, minute: 0)])
+    #expect(st.schedules.last?.hour == 5)
+    st.replace(.single(2), with: [])
+    #expect(st.schedules.count == 3)
+}
+
+@Test func pairedOrderMatchesDeviceRecords() {
+    var weekend = Array(repeating: false, count: 7)
+    weekend[5] = true
+    weekend[6] = true
+    let input = [
+        DesiredSchedule(action: .off, hour: 6, minute: 0),                    // overnight end
+        DesiredSchedule(action: .off, hour: 23, minute: 0, second: 0, weekdays: weekend, enabled: true),
+        DesiredSchedule(action: .on, hour: 22, minute: 0),                     // overnight start
+        DesiredSchedule(action: .on, hour: 9, minute: 0, second: 0, weekdays: weekend, enabled: true),
+        DesiredSchedule(action: .on, hour: 12, minute: 0),                     // no matching off left
+    ]
+    let out = pairedScheduleOrder(input)
+    let st = DesiredState(schedules: out, brightness: 100, clockSync: true)
+    #expect(st.scheduleItems == [.pair(on: 0, off: 1), .pair(on: 2, off: 3), .single(4)])
+    #expect(out[0].hour == 9 && out[1].hour == 23)   // weekend pair (earliest on first)
+    #expect(out[2].hour == 22 && out[3].hour == 6)   // every-day overnight pair
+    #expect(out[4].hour == 12)                       // unmatched on
+    #expect(out.count == input.count)
+}
+
+@Test func overnightPairShiftsOffDays() throws {
+    var fri = Array(repeating: false, count: 7)
+    fri[4] = true
+    let recs = DesiredSchedule.pair(startHour: 22, startMinute: 0, endHour: 6, endMinute: 0,
+                                    days: fri, enabled: true)
+    #expect(recs[0].weekdays == fri)
+    #expect(recs[1].weekdays[5])          // Saturday morning
+    #expect(!recs[1].weekdays[4])
+    #expect(recs[0].endsNextDay(recs[1]))
+    // Same-day window keeps the days.
+    let day = DesiredSchedule.pair(startHour: 8, startMinute: 0, endHour: 9, endMinute: 0,
+                                   days: fri, enabled: true)
+    #expect(day[1].weekdays == fri)
+    // Sunday wraps to Monday.
+    var sun = Array(repeating: false, count: 7)
+    sun[6] = true
+    #expect(shiftedWeekdays(sun)[0])
+    // Adopting device records (any order) re-pairs the overnight window.
+    let out = pairedScheduleOrder([recs[1], recs[0]])
+    #expect(out == recs)
+}

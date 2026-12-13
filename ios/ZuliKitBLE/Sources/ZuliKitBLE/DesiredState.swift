@@ -221,8 +221,128 @@ extension DesiredState {
     /// set by another client.
     public static func adopting(records: [ScheduleRecord], brightness: Int,
                                 clockSync: Bool = true) -> DesiredState {
-        DesiredState(schedules: records.prefix(zuliMaxSchedules).map(DesiredSchedule.init(record:)),
+        DesiredState(schedules: pairedScheduleOrder(records.prefix(zuliMaxSchedules).map(DesiredSchedule.init(record:))),
                      brightness: min(100, max(0, brightness)),
                      clockSync: clockSync)
     }
+}
+
+// MARK: - On/off pairs
+
+/// How schedules are shown and edited. The device only stores single
+/// on-or-off timers, so a "turn on at X, off at Y" schedule is two records:
+/// an `on` immediately followed by an `off` in the list (same convention as
+/// the web UI's ScheduleEditor). Anything else stands alone.
+public enum ScheduleItem: Equatable, Sendable {
+    case pair(on: Int, off: Int)
+    case single(Int)
+
+    /// Indices into `DesiredState.schedules`, ascending.
+    public var indices: [Int] {
+        switch self {
+        case .pair(let on, let off): [on, off]
+        case .single(let i): [i]
+        }
+    }
+}
+
+extension DesiredState {
+    /// Groups the flat schedule list into pairs and singles, in order.
+    public var scheduleItems: [ScheduleItem] {
+        var items: [ScheduleItem] = []
+        var i = 0
+        while i < schedules.count {
+            if schedules[i].action == .on, i + 1 < schedules.count, schedules[i + 1].action == .off {
+                items.append(.pair(on: i, off: i + 1))
+                i += 2
+            } else {
+                items.append(.single(i))
+                i += 1
+            }
+        }
+        return items
+    }
+
+    /// Replaces the records of `item` (or appends, when nil) with `records`,
+    /// keeping them adjacent so a pair stays a pair.
+    public mutating func replace(_ item: ScheduleItem?, with records: [DesiredSchedule]) {
+        guard let item else {
+            schedules.append(contentsOf: records)
+            return
+        }
+        let idx = item.indices.filter { schedules.indices.contains($0) }
+        guard let first = idx.first else { return }
+        for i in idx.reversed() { schedules.remove(at: i) }
+        schedules.insert(contentsOf: records, at: first)
+    }
+
+    /// Free record slots on the device (a pair uses two).
+    public var freeScheduleSlots: Int { max(0, zuliMaxSchedules - schedules.count) }
+}
+
+/// Monday-first day flags moved forward by `days` (Monday → Tuesday for 1).
+public func shiftedWeekdays(_ days: [Bool], by shift: Int = 1) -> [Bool] {
+    guard days.count == 7 else { return days }
+    var out = Array(repeating: false, count: 7)
+    for (i, on) in days.enumerated() where on {
+        out[((i + shift) % 7 + 7) % 7] = true
+    }
+    return out
+}
+
+extension DesiredSchedule {
+    var secondOfDay: Int { hour * 3600 + minute * 60 + second }
+
+    /// The two records for "on at `start`, off at `end`" on `days`. When the
+    /// end is not after the start the window runs overnight, so the off
+    /// timer fires on the following days.
+    public static func pair(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int,
+                            days: [Bool], enabled: Bool) -> [DesiredSchedule] {
+        let on = DesiredSchedule(action: .on, hour: startHour, minute: startMinute, second: 0,
+                                 weekdays: days, enabled: enabled)
+        var off = DesiredSchedule(action: .off, hour: endHour, minute: endMinute, second: 0,
+                                  weekdays: days, enabled: enabled)
+        if off.secondOfDay <= on.secondOfDay { off.weekdays = shiftedWeekdays(days) }
+        return [on, off]
+    }
+
+    /// Whether `off` (after this `on`) ends the window on the next day.
+    public func endsNextDay(_ off: DesiredSchedule) -> Bool {
+        off.secondOfDay <= secondOfDay
+    }
+}
+
+/// Reorders schedules so matching on/off timers sit next to each other and
+/// read as pairs. An `on` and an `off` can pair when they share the enabled
+/// flag and days (the off's days shifted by one for overnight windows); the closest such pairs (shortest on-to-off gap, wrapping
+/// past midnight) are matched first. Pairs come first, ordered by on time,
+/// then unmatched timers. Used when adopting a plug's records, whose stored
+/// order is arbitrary.
+public func pairedScheduleOrder(_ schedules: [DesiredSchedule]) -> [DesiredSchedule] {
+    func seconds(_ s: DesiredSchedule) -> Int { s.hour * 3600 + s.minute * 60 + s.second }
+    let ons = schedules.indices.filter { schedules[$0].action == .on }
+    let offs = schedules.indices.filter { schedules[$0].action == .off }
+    var candidates: [(on: Int, off: Int, gap: Int)] = []
+    for on in ons {
+        for off in offs where schedules[off].enabled == schedules[on].enabled {
+            // Same days, or (overnight) the following days.
+            let a = schedules[on], b = schedules[off]
+            let days = a.endsNextDay(b) ? shiftedWeekdays(a.weekdays) : a.weekdays
+            guard b.weekdays == days || b.weekdays == a.weekdays else { continue }
+            let gap = (seconds(schedules[off]) - seconds(schedules[on]) + 86_400) % 86_400
+            candidates.append((on, off, gap))
+        }
+    }
+    candidates.sort { ($0.gap, $0.on, $0.off) < ($1.gap, $1.on, $1.off) }
+    var used = Set<Int>()
+    var pairs: [(on: Int, off: Int)] = []
+    for c in candidates where !used.contains(c.on) && !used.contains(c.off) {
+        used.insert(c.on)
+        used.insert(c.off)
+        pairs.append((c.on, c.off))
+    }
+    pairs.sort { seconds(schedules[$0.on]) < seconds(schedules[$1.on]) }
+    var out = pairs.flatMap { [schedules[$0.on], schedules[$0.off]] }
+    out += schedules.indices.filter { !used.contains($0) }.map { schedules[$0] }
+    return out
 }

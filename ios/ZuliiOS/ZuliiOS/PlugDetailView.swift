@@ -244,8 +244,8 @@ struct PlugDetailView: View {
             NavigationLink {
                 SettingsView(plug: plug)
             } label: {
-                LabeledContent("Schedules & settings",
-                               value: "\(plug.desired.schedules.count) schedule\(plug.desired.schedules.count == 1 ? "" : "s")")
+                let n = plug.scheduleItems.count
+                LabeledContent("Schedules & settings", value: "\(n) schedule\(n == 1 ? "" : "s")")
             }
             .disabled(plug.serial == nil)
 

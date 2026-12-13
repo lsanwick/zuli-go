@@ -104,8 +104,7 @@ private struct PlugRow: View {
                                     .contentTransition(.numericText())
                             }
                             Spacer(minLength: 4)
-                            SignalBars(rssi: plug.rssi)
-                                .font(.caption2)
+                            SignalBars(rssi: plug.rssi, height: 12)
                         }
                         .font(.caption)
                         .foregroundStyle(.secondary)
