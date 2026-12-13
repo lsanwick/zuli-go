@@ -29,6 +29,8 @@ struct ContentView: View {
                             path.append(plug.id)
                         }
                     }
+                    // Long-press a row and drag to reorder.
+                    .onMove { hub.move(from: $0, to: $1) }
                 } footer: {
                     footer
                 }

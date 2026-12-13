@@ -88,7 +88,8 @@ final class PlugHub {
         for (i, d) in demos.enumerated() {
             var advert = AdvertData(name: zuliAdvertisedName, brightness: d.2 ? d.3 : 0, available: true, rssi: d.5)
             advert.raw = Data()
-            let p = PlugModel(plug: DiscoveredPlug(peripheralID: UUID(), advertisement: advert),
+            let id = UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)") ?? UUID()
+            let p = PlugModel(plug: DiscoveredPlug(peripheralID: id, advertisement: advert),
                               store: store, names: names)
             p.debugPopulate(serial: "ZSPDEMO\(i)", name: d.0, icon: d.1, on: d.2, brightness: d.3,
                             watts: d.4, rssi: d.5,
@@ -96,6 +97,7 @@ final class PlugHub {
             byID[p.id] = p
             plugs.append(p)
         }
+        applySavedOrder()
     }
     #endif
 
@@ -110,6 +112,40 @@ final class PlugHub {
         scanner.stop()
         for p in plugs { await p.disconnect() }
     }
+
+    // MARK: Order
+
+    /// Moves plugs in the list (drag to reorder) and remembers the order.
+    func move(from source: IndexSet, to destination: Int) {
+        plugs.move(fromOffsets: source, toOffset: destination)
+        saveOrder()
+    }
+
+    /// Plugs the user has ordered keep their place; new ones go after them,
+    /// alphabetically. Keyed by peripheral identifier (stable per phone).
+    private func applySavedOrder() {
+        let saved = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let rank = Dictionary(saved.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        plugs.sort { a, b in
+            switch (rank[a.id.uuidString], rank[b.id.uuidString]) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            }
+        }
+    }
+
+    private func saveOrder() {
+        // Keep entries for plugs not seen this session so they don't lose
+        // their place, after the ones on screen.
+        let visible = plugs.map(\.id.uuidString)
+        let old = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let rest = old.filter { !visible.contains($0) }
+        UserDefaults.standard.set(visible + rest, forKey: orderKey)
+    }
+
+    @ObservationIgnored private let orderKey = "zuli.plugOrder"
 
     /// Redial a plug now (user tapped Reconnect).
     func reconnect(_ plug: PlugModel) {
@@ -138,9 +174,7 @@ final class PlugHub {
                 added = true
             }
         }
-        if added {
-            plugs.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        }
+        if added { applySavedOrder() }
     }
 
     // MARK: Errors
