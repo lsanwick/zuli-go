@@ -1,4 +1,5 @@
 import Foundation
+import ZuliKit
 import Observation
 
 /// A named set of plugs that can be switched together. Members are plug
@@ -81,13 +82,13 @@ struct GroupStatus {
     var anyOn: Bool { onCount > 0 }
 
     /// Total draw of the connected plugs, if any reported power.
-    var milliwatts: UInt32? {
+    var milliwatts: UInt64? {
         let readings = reachable.compactMap(\.power)
         guard !readings.isEmpty else { return nil }
-        return readings.reduce(0) { $0 + $1.powerMW }
+        return readings.reduce(0) { $0 + UInt64($1.powerMW) }
     }
 
-    var wattsText: String? { milliwatts.map(PlugModel.formatWatts) }
+    var wattsText: String? { milliwatts.map { formatPower(milliwatts: $0) } }
 
     var devicesText: String { count == 1 ? "1 device" : "\(count) devices" }
 

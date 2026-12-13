@@ -232,7 +232,7 @@ struct PlugDetailView: View {
     private var powerSection: some View {
         if let p = plug.power {
             Section("Power") {
-                LabeledContent("Power", value: String(format: "%.1f W", Double(p.powerMW) / 1000))
+                LabeledContent("Power", value: formatPower(milliwatts: p.powerMW))
                 LabeledContent("Current", value: String(format: "%.2f A", Double(p.currentMA) / 1000))
                 LabeledContent("Power factor", value: String(format: "%.2f", Double(p.pfMilli) / 1000))
             }

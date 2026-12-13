@@ -12,7 +12,7 @@ struct HelpView: View {
                     HelpItem(title: "Plugs connect on their own",
                              text: "Every plug in range connects as soon as the app opens and stays connected while it's open, so the switch reacts right away.") {
                         MockCard {
-                            MockRow(icon: "lamp.table", name: "Living room lamp", status: "On · 80%", watts: "42 W",
+                            MockRow(icon: "lamp.table", name: "Living room lamp", status: "On · 80%", watts: "42.3 W",
                                     dot: .connected, rssi: -55, isOn: true)
                             Divider().padding(.leading, 52)
                             MockRow(icon: "lamp.desk", name: "Desk", status: "Connecting…", watts: nil,

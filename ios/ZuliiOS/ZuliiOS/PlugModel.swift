@@ -176,8 +176,7 @@ final class PlugModel: Identifiable {
     }
 
     static func formatWatts(_ milliwatts: UInt32) -> String {
-        let w = Double(milliwatts) / 1000
-        return w < 10 ? String(format: "%.1f W", w) : String(format: "%.0f W", w)
+        formatPower(milliwatts: milliwatts)
     }
 
     var statusText: String {
