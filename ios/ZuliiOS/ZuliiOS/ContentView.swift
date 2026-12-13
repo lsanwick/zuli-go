@@ -4,11 +4,22 @@ import ZuliKitBLE
 struct ContentView: View {
     @Environment(PlugHub.self) private var hub
     @State private var path: [UUID] = []
+    @State private var showingHelp = false
 
     var body: some View {
         NavigationStack(path: $path) {
             content
                 .navigationTitle("Zuli")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("How it works", systemImage: "info.circle") {
+                            showingHelp = true
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingHelp) {
+                    HelpView()
+                }
                 .navigationDestination(for: UUID.self) { id in
                     if let plug = hub.plug(id) {
                         PlugDetailView(plug: plug)
@@ -50,8 +61,7 @@ struct ContentView: View {
         switch hub.scannerState {
         case .poweredOff: Text("Bluetooth is off.")
         case .unauthorized: Text("Bluetooth access is off for ZuliiOS in Settings.")
-        default:
-            Text("Plugs connect automatically and stay connected while the app is open. Plugs you've seen before stay listed; they show as out of range when they're unplugged, too far away, or connected to another client (e.g. zuliserver). Swipe to forget one.")
+        default: EmptyView()
         }
     }
 
