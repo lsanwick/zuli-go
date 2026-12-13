@@ -4,7 +4,6 @@ import SwiftUI
 /// with a small mock of the real row so it reads like a screenshot.
 struct HelpView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(PlugHub.self) private var hub
 
     var body: some View {
         NavigationStack {
@@ -101,18 +100,24 @@ struct HelpView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("No plug handy?").font(.headline)
-                        Toggle("Demo plugs", isOn: Binding(get: { hub.demoMode },
-                                                           set: { hub.demoMode = $0 }))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(Color(.secondarySystemGroupedBackground),
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        Text("Adds a few made-up plugs and groups so you can try everything. They don't use Bluetooth, and turning this off removes them.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        HStack {
+                            Label("About Zwitch", systemImage: "info.circle")
+                            Spacer()
+                            Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(Color(.secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                 }
                 .padding(20)
             }

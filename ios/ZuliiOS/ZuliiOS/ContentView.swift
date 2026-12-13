@@ -95,7 +95,7 @@ struct DevicesView: View {
     private var footer: some View {
         switch hub.scannerState {
         case .poweredOff: Text("Bluetooth is off.")
-        case .unauthorized: Text("Bluetooth access is off for ZuliiOS in Settings.")
+        case .unauthorized: Text("Bluetooth access is off for Zwitch in Settings.")
         default: EmptyView()
         }
     }
@@ -114,39 +114,22 @@ struct DevicesView: View {
                         UIApplication.shared.open(url)
                     }
                 }
-                demoButton
             }
         case .poweredOff:
-            ContentUnavailableView {
-                Label("Bluetooth is off", systemImage: "antenna.radiowaves.left.and.right.slash")
-            } description: {
-                Text("Turn on Bluetooth to find your plugs.")
-            } actions: {
-                demoButton
-            }
+            ContentUnavailableView("Bluetooth is off",
+                                   systemImage: "antenna.radiowaves.left.and.right.slash",
+                                   description: Text("Turn on Bluetooth to find your plugs."))
         case .unsupported:
-            ContentUnavailableView {
-                Label("Bluetooth unavailable", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text("This device can't use Bluetooth LE.")
-            } actions: {
-                demoButton
-            }
+            ContentUnavailableView("Bluetooth unavailable",
+                                   systemImage: "exclamationmark.triangle",
+                                   description: Text("This device can't use Bluetooth LE."))
         default:
             ContentUnavailableView {
                 Label("Looking for plugs…", systemImage: "magnifyingglass")
             } description: {
                 Text("Plugs only advertise while nothing else is connected to them. If a plug is missing, disconnect it from any other app or device.")
-            } actions: {
-                demoButton
             }
         }
-    }
-
-    /// Made-up plugs, for trying the app without one.
-    private var demoButton: some View {
-        Button("Try demo plugs") { hub.demoMode = true }
-            .buttonStyle(.bordered)
     }
 }
 

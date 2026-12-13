@@ -37,10 +37,6 @@ struct GroupsView: View {
                     } actions: {
                         Button("New group") { creating = PlugGroup(name: "") }
                             .buttonStyle(.borderedProminent)
-                        if hub.plugs.isEmpty {
-                            Button("Try demo plugs") { hub.demoMode = true }
-                                .buttonStyle(.bordered)
-                        }
                     }
                     }
                     .background(Color(.systemGroupedBackground))
