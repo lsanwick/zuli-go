@@ -16,7 +16,10 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
   full state document.
 - **`cmd/zuliserver`** — single-binary HTTP server: REST API (OpenAPI 3.0 at
   `/api/openapi.yaml`), SSE at `/api/events`, and the embedded React UI served
-  on one port. Defaults to `:8737`.
+  on one port. Defaults to `:8737`. With `-homekit` it also publishes the
+  plugs to Apple Home as a HomeKit bridge; see
+  [`docs/home-assistant.md`](docs/home-assistant.md) for Apple Home and
+  Home Assistant setup.
 - **`cmd/zulictl`** — CLI for connect/disconnect, power, schedules, sync.
 - **`cmd/zuliscan`** — advertising scanner / debug helper.
 - **`cmd/zulitui`** — terminal UI for hands-on control.

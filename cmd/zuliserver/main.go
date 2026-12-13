@@ -33,6 +33,10 @@ func main() {
 	addr := flag.String("addr", ":8737", "listen address")
 	dir := flag.String("dir", "", "state directory (default $ZULI_STATE_DIR or platform config dir)")
 	noAuto := flag.Bool("no-auto", false, "start with auto mode off (no unattended scan/connect/sync)")
+	homekit := flag.Bool("homekit", false, "publish the plugs to Apple HomeKit as a bridge (pairing state in <state dir>/homekit)")
+	homekitAddr := flag.String("homekit-addr", ":51826", "HomeKit (HAP) listen address")
+	homekitPin := flag.String("homekit-pin", "", "HomeKit setup code, 8 digits (default: random, stored in the state dir)")
+	homekitName := flag.String("homekit-name", "Zuli Bridge", "HomeKit bridge name")
 	flag.Parse()
 
 	stateDir, err := resolveDir(*dir)
@@ -59,6 +63,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	h.Run(ctx)
+	if *homekit {
+		err := startHomeKit(ctx, h, homeKitConfig{
+			stateDir: stateDir,
+			addr:     *homekitAddr,
+			pin:      *homekitPin,
+			name:     *homekitName,
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	srv := &server{hub: h}
 	mux := http.NewServeMux()
