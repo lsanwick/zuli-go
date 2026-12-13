@@ -1,0 +1,404 @@
+import Foundation
+import Observation
+import ZuliKit
+import ZuliKitBLE
+
+/// One plug the app knows about, with its own long-lived BLE session.
+///
+/// The hub connects every plug it finds and keeps the link up, so opening a
+/// plug, toggling it or changing its settings never waits on a connect
+/// cycle. Controls update optimistically and roll back if the plug rejects
+/// the command.
+@MainActor
+@Observable
+final class PlugModel: Identifiable {
+    enum Link: Equatable {
+        case idle
+        case connecting(String)
+        case connected
+        case lost(String)
+    }
+
+    /// Read-mostly device facts, loaded after connect (best-effort).
+    struct DeviceInfo: Equatable {
+        var firmware: String?
+        var mode: ZuliMode?
+        var clock: Date?
+    }
+
+    /// CoreBluetooth peripheral identifier.
+    let id: UUID
+    /// Latest advertisement (only arrives while the plug is disconnected).
+    var advertisement: AdvertData
+    var lastSeen: Date
+
+    private(set) var link: Link = .idle
+    private(set) var serial: String?
+    private(set) var reading: PlugReading?
+    private(set) var power: PowerReading?
+    private(set) var deviceInfo = DeviceInfo()
+    /// Last command/sync error; links that drop show in `link` instead.
+    var lastError: String?
+
+    private(set) var desired = DesiredState.defaultState
+    private var savedDesired = DesiredState.defaultState
+    private(set) var isSyncing = false
+    private(set) var lastSync: SyncReport?
+    /// Increments on every user command the plug accepted — drives haptics.
+    private(set) var commandTick = 0
+
+    /// True while the plug's detail screen is open: poll faster and include
+    /// the power meter.
+    var isFocused = false {
+        didSet { if isFocused && !oldValue { Task { await refresh() } } }
+    }
+
+    /// Reconnect backoff, reset by a successful connect.
+    private(set) var failures = 0
+    private(set) var retryAfter: Date = .distantPast
+    /// When the link last dropped or a dial failed. A disconnected plug in
+    /// range advertises, so we only redial once it has been seen since —
+    /// out-of-range plugs then don't hold up the dial queue.
+    private(set) var lostAt: Date = .distantPast
+
+    @ObservationIgnored private var session: ZuliPlugSession?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private let store: DesiredStore
+    @ObservationIgnored private let names: PlugNameStore
+    /// Called when the link drops, so the hub can schedule a reconnect.
+    @ObservationIgnored var onLinkLost: (() -> Void)?
+
+    init(plug: DiscoveredPlug, store: DesiredStore, names: PlugNameStore) {
+        id = plug.id
+        advertisement = plug.advertisement
+        lastSeen = plug.lastSeen
+        self.store = store
+        self.names = names
+        serial = names.serial(for: plug.id)
+    }
+
+    // MARK: Presentation
+
+    var name: String {
+        if let serial, let n = names.name(for: serial) { return n }
+        return advertisement.name.isEmpty ? zuliAdvertisedName : advertisement.name
+    }
+
+    var customName: String {
+        guard let serial else { return "" }
+        return names.name(for: serial) ?? ""
+    }
+
+    func rename(to newName: String) {
+        guard let serial else { return }
+        names.setName(newName, for: serial)
+        // `names` isn't observed; nudge observers of `serial`.
+        self.serial = serial
+    }
+
+    var isConnected: Bool { link == .connected }
+
+    /// On/off as best known: live reading when connected, else advert.
+    var isOn: Bool {
+        if let reading { return reading.on }
+        return advertisement.available && advertisement.brightness > 0
+    }
+
+    var brightness: Int {
+        if let reading { return Int(reading.currentBrightness) }
+        return advertisement.brightness
+    }
+
+    var statusText: String {
+        switch link {
+        case .connected:
+            if reading == nil { return "Connected" }
+            return isOn ? "On · \(brightness)%" : "Off"
+        case .connecting(let phase): return phase
+        case .lost: return "Reconnecting…"
+        case .idle:
+            if advertisement.available { return isOn ? "On · \(brightness)%" : "Off" }
+            return "Not connected"
+        }
+    }
+
+    // MARK: Connection
+
+    /// Connects, learns the serial, loads (or adopts) the desired state and
+    /// starts polling. Sync runs afterwards in the background, so controls
+    /// are usable as soon as the link is up.
+    func connect() async {
+        if case .connecting = link { return }
+        guard link != .connected else { return }
+        link = .connecting("Connecting…")
+        lastError = nil
+        let s = ZuliPlugSession()
+        session = s
+        do {
+            try await s.connect(peripheralID: id, onPhase: { [weak self] phase in
+                Task { @MainActor in
+                    guard let self, case .connecting = self.link else { return }
+                    self.link = .connecting(phase)
+                }
+            }, connectTimeout: 10, retries: 2)
+            let serial = try await s.serial()
+            self.serial = serial
+            names.remember(peripheral: id, serial: serial)
+            link = .connected
+            failures = 0
+            startPolling()
+            Task { await self.afterConnect(serial: serial) }
+        } catch {
+            await s.disconnect()
+            if session === s { session = nil }
+            markLost(PlugHub.describe(error))
+        }
+    }
+
+    /// Releases the link (app backgrounded or plug forgotten).
+    func disconnect() async {
+        pollTask?.cancel()
+        pollTask = nil
+        if let session { await session.disconnect() }
+        session = nil
+        reading = nil
+        power = nil
+        isSyncing = false
+        lostAt = .now
+        link = .idle
+    }
+
+    /// Whether the hub should dial this plug now.
+    var wantsConnect: Bool {
+        switch link {
+        case .idle, .lost: return Date.now >= retryAfter && lastSeen > lostAt
+        default: return false
+        }
+    }
+
+    /// Asks for an immediate reconnect, skipping the backoff and the
+    /// "seen since" rule.
+    func clearBackoff() {
+        retryAfter = .distantPast
+        lostAt = .distantPast
+    }
+
+    private func markLost(_ reason: String) {
+        pollTask?.cancel()
+        pollTask = nil
+        reading = nil
+        power = nil
+        isSyncing = false
+        failures += 1
+        // 1, 2, 4, 8, 16, 30, 30 … seconds.
+        let delay = min(30, pow(2, Double(failures - 1)))
+        retryAfter = .now + delay
+        lostAt = .now
+        link = .lost(reason)
+        let s = session
+        session = nil
+        Task { await s?.disconnect() }
+        onLinkLost?()
+    }
+
+    private func afterConnect(serial: String) async {
+        await loadDesiredOrAdopt(serial: serial)
+        await sync()
+        await loadDeviceInfo()
+    }
+
+    private func loadDesiredOrAdopt(serial: String) async {
+        do {
+            savedDesired = try store.load(serial: serial)
+            desired = savedDesired
+            return
+        } catch is ZuliStateNotFoundError {
+            // First time: adopt whatever the plug has instead of overwriting
+            // it with defaults.
+        } catch {
+            lastError = PlugHub.describe(error)
+        }
+        guard let session else { return }
+        do {
+            let records = try await session.schedules()
+            let bright = try await session.configuredBrightness()
+            let adopted = DesiredState.adopting(records: records, brightness: bright)
+            try store.save(serial: serial, state: adopted)
+            savedDesired = adopted
+            desired = adopted
+        } catch {
+            handle(error)
+        }
+    }
+
+    // MARK: Sync
+
+    /// Reconciles the plug with the saved desired state (repairs schedules
+    /// and clock after a power loss).
+    func sync() async {
+        guard let session, link == .connected, !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        do {
+            lastSync = try await ZuliSyncer().sync(session, desired: savedDesired)
+        } catch {
+            handle(error)
+        }
+    }
+
+    // MARK: Commands (optimistic)
+
+    func setOn(_ on: Bool) async {
+        guard let session, link == .connected else { return }
+        let before = reading
+        let target = savedDesired.brightness
+        let level = UInt8(max(1, target))
+        if var r = reading {
+            r.on = on
+            r.currentBrightness = on ? level : 0
+            reading = r
+        } else {
+            reading = PlugReading(on: on, currentBrightness: on ? level : 0,
+                                  configuredBrightness: UInt8(target))
+        }
+        do {
+            if on {
+                try await session.on(brightness: target)
+            } else {
+                try await session.off()
+            }
+            commandTick += 1
+        } catch {
+            reading = before
+            handle(error)
+        }
+    }
+
+    /// Commits a brightness from the slider: saves it as the configured
+    /// brightness (used by ON and schedules), pushes it, and dims a plug that
+    /// is on right away.
+    func applyBrightness(_ value: Int) async {
+        let value = min(100, max(1, value))
+        desired.brightness = value
+        savedDesired.brightness = value
+        persist(savedDesired)
+        guard let session, link == .connected else { return }
+        let wasOn = reading?.on == true
+        if wasOn, var r = reading {
+            r.currentBrightness = UInt8(value)
+            reading = r
+        }
+        do {
+            if wasOn { try await session.on(brightness: value) }
+            try await session.setConfiguredBrightness(value)
+            commandTick += 1
+        } catch {
+            handle(error)
+        }
+    }
+
+    func setMode(_ mode: ZuliMode) async {
+        guard let session, link == .connected else { return }
+        let before = deviceInfo.mode
+        deviceInfo.mode = mode
+        do {
+            try await session.setMode(mode)
+            commandTick += 1
+        } catch {
+            deviceInfo.mode = before
+            handle(error)
+        }
+    }
+
+    // MARK: Desired-state editing (settings screen)
+
+    func setConfiguredBrightness(_ value: Int) { desired.brightness = value }
+    func setClockSync(_ value: Bool) { desired.clockSync = value }
+    var canAddSchedule: Bool { desired.schedules.count < zuliMaxSchedules }
+    var hasUnsavedChanges: Bool { desired != savedDesired }
+
+    func addSchedule(_ schedule: DesiredSchedule) {
+        desired.schedules.append(schedule)
+    }
+
+    func removeSchedule(at index: Int) {
+        guard desired.schedules.indices.contains(index) else { return }
+        desired.schedules.remove(at: index)
+    }
+
+    func updateSchedule(at index: Int, with updated: DesiredSchedule) {
+        guard desired.schedules.indices.contains(index) else { return }
+        desired.schedules[index] = updated
+    }
+
+    func discardDesiredEdits() {
+        desired = savedDesired
+    }
+
+    /// Validates and saves on the phone immediately, then syncs to the plug
+    /// in the background (progress and errors show on the plug screen).
+    func saveDesired() throws {
+        guard serial != nil else { throw ZuliBLEError.notConnected }
+        try desired.validate()
+        desired.updatedAt = .now
+        persist(desired)
+        savedDesired = desired
+        Task { await sync() }
+    }
+
+    // MARK: Polling
+
+    func refresh() async {
+        guard let session, link == .connected else { return }
+        do {
+            reading = try await session.read()
+            if isFocused {
+                power = try await session.power()
+            }
+        } catch {
+            handle(error)
+        }
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.refresh()
+                // Fast while the user is looking at the plug; a light
+                // heartbeat otherwise, which also notices dropped links.
+                let interval: Duration = self.isFocused ? .milliseconds(1500) : .seconds(5)
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    private func loadDeviceInfo() async {
+        guard let session, link == .connected else { return }
+        var info = DeviceInfo()
+        info.firmware = try? await session.version()
+        info.mode = try? await session.mode()
+        info.clock = (try? await session.clock())?.date()
+        deviceInfo = info
+    }
+
+    // MARK: Errors
+
+    private func handle(_ error: Error) {
+        if PlugHub.isLinkFailure(error) {
+            markLost(PlugHub.describe(error))
+        } else {
+            lastError = PlugHub.describe(error)
+        }
+    }
+
+    private func persist(_ state: DesiredState) {
+        guard let serial else { return }
+        do {
+            try store.save(serial: serial, state: state)
+        } catch {
+            lastError = PlugHub.describe(error)
+        }
+    }
+}

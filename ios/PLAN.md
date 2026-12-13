@@ -1,8 +1,9 @@
 # iOS App Plan — Zuli Smartplug direct from the phone
 
-Status: **plan + Phase 0 + Phase 1 done** (protocol port `ios/ZuliKit`,
-BLE session `ios/ZuliKitBLE`, SwiftUI app scaffold `ios/ZuliiOS` — builds
-for simulator; hardware testing pending).
+Status: **Phases 0–2 done** (protocol port `ios/ZuliKit`, BLE session
+`ios/ZuliKitBLE`, SwiftUI app `ios/ZuliiOS` with always-on multi-plug
+links). Builds and runs in the simulator; needs another test on a real plug
+after the 2026-12-12 connection fixes (see §3, "iOS connection pitfalls").
 Everything below assumes the reverse-engineered protocol in
 [`.wiki/BLE-Protocol.md`](../.wiki/BLE-Protocol.md) and the Go reference
 implementation in [`zuli/`](../zuli) — the iOS work is a *port*, not new
@@ -48,9 +49,21 @@ ios/
 All facts verified against the Go implementation and on-device probing; see
 `.wiki/BLE-Protocol.md` for the full write-up.
 
-- **GATT**: service `aca2bce0-bb13-4e77-8160-18552daf06e1`;
-  command pipe `ffffff03-…`, state `ffffff04-…`, serial `ffffff09-…`
-  (plain ASCII read, e.g. `ZSP10100A…` — used to key stored state).
+- **GATT**: service `ffffff00-bb13-4e77-8160-18552daf06e1` (from a full
+  GATT dump, `probe_results/20261208-233658-gatt`; the `aca2bce0-…` value in
+  the Go `ServiceID` constant does **not** exist on the device — Go never
+  uses it). Command pipe `ffffff03-…`, state `ffffff04-…`, serial
+  `ffffff09-…` (plain ASCII read, e.g. `ZSP10100A…` — used to key stored
+  state). Every characteristic is **read + write only**: no
+  write-without-response, no notify.
+- **iOS connection pitfalls** (all three broke the first app builds):
+  1. Don't look the service up by UUID — discover all services and match
+     characteristics, like the Go client.
+  2. Write with `.withResponse`. CoreBluetooth silently drops a
+     `.withoutResponse` write to a characteristic that lacks that property,
+     so the plug never answers.
+  3. Timeouts must be tied to *their* operation (token per op); a stale timer
+     from an earlier read would otherwise fail a later one.
 - **Command pipe**: write request `[opcode, payload…]`, then **poll-read**
   the same characteristic for `[opcode, status, payload…]`. The plug fills
   the response asynchronously: poll every ~25 ms, deadline ~2 s (Go
@@ -131,7 +144,21 @@ All facts verified against the Go implementation and on-device probing; see
   `swift test` works in both packages and `xcodebuild` builds for the
   simulator. Only the physical-device hardware test remains.
 
-### Phase 2 — SwiftUI app (`ZuliiOS`)
+### Phase 2 — SwiftUI app (`ZuliiOS`) ✅
+Built as an always-connected hub (`PlugHub` + one `PlugModel` per plug):
+the app connects to every plug it finds (one dial at a time, the open plug
+first) and keeps the links up while in the foreground, so opening a plug or
+changing settings never waits on a connect. Connected plugs stop
+advertising, so the list is a registry, not the scan result. Dropped links
+redial with backoff once the plug advertises again. In the background every
+link is released (plugs keep running their own schedules). Controls are
+optimistic; settings save on the phone and sync in the background. The first
+time a plug is seen, its current schedules/brightness are *adopted* as the
+desired state rather than replaced with defaults.
+Also: rename plugs (by serial), dimmable/appliance mode, firmware/clock/
+signal info, power meter while a plug is open, haptics.
+
+Original scope:
 - Screens: scan list → plug detail (on/off toggle, brightness slider, live
   power meter), schedule editor, sync status.
 - DesiredState store (mirrors `zuli/state.go` FileStore semantics) in

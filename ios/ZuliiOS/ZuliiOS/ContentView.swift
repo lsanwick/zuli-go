@@ -2,93 +2,130 @@ import SwiftUI
 import ZuliKitBLE
 
 struct ContentView: View {
-    @Environment(PlugController.self) private var controller
-    @State private var selected: DiscoveredPlug?
+    @Environment(PlugHub.self) private var hub
+    @State private var path: [UUID] = []
 
     var body: some View {
-        NavigationStack {
-            list
+        NavigationStack(path: $path) {
+            content
                 .navigationTitle("Zuli")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        scanToggle
+                .navigationDestination(for: UUID.self) { id in
+                    if let plug = hub.plug(id) {
+                        PlugDetailView(plug: plug)
                     }
                 }
-                .navigationDestination(item: $selected) { plug in
-                    PlugDetailView(plug: plug)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if hub.plugs.isEmpty {
+            emptyState
+        } else {
+            List {
+                Section {
+                    ForEach(hub.plugs) { plug in
+                        PlugRow(plug: plug) {
+                            path.append(plug.id)
+                        }
+                    }
+                } footer: {
+                    footer
                 }
-                .alert("Bluetooth error", isPresented: .constant(controller.lastError != nil),
-                       presenting: controller.lastError) { _ in
-                    Button("OK") { controller.clearError() }
-                } message: { message in
-                    Text(message)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        switch hub.scannerState {
+        case .poweredOff: Text("Bluetooth is off.")
+        case .unauthorized: Text("Bluetooth access is off for ZuliiOS in Settings.")
+        default:
+            Text("Plugs connect automatically and stay connected while the app is open. A plug that's connected to another client (e.g. zuliserver) won't show up.")
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        switch hub.scannerState {
+        case .unauthorized:
+            ContentUnavailableView {
+                Label("Bluetooth access needed", systemImage: "lock.shield")
+            } description: {
+                Text("Allow Bluetooth for ZuliiOS in Settings to find your plugs.")
+            } actions: {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
                 }
-        }
-        .onAppear { controller.startScanning() }
-        .onDisappear { controller.stopScanning() }
-    }
-
-    private var list: some View {
-        Group {
-            if controller.snapshot.isEmptyScanning {
-                ContentUnavailableView.search(text: "Zuli Smartplug")
-            } else {
-                scanList
+            }
+        case .poweredOff:
+            ContentUnavailableView("Bluetooth is off",
+                                   systemImage: "antenna.radiowaves.left.and.right.slash",
+                                   description: Text("Turn on Bluetooth to find your plugs."))
+        case .unsupported:
+            ContentUnavailableView("Bluetooth unavailable",
+                                   systemImage: "exclamationmark.triangle",
+                                   description: Text("This device can't use Bluetooth LE. (The simulator has no Bluetooth.)"))
+        default:
+            ContentUnavailableView {
+                Label("Looking for plugs…", systemImage: "magnifyingglass")
+            } description: {
+                Text("Plugs only advertise while nothing else is connected to them. Stop zuliserver or other BLE clients if a plug is missing.")
             }
         }
-    }
-
-    private var scanList: some View {
-        List(controller.snapshot.plugs) { plug in
-            Button {
-                Task { await controller.connect(plug) }
-                selected = plug
-            } label: {
-                PlugRow(plug: plug)
-            }
-            .disabled(controller.connectionState != .idle)
-        }
-    }
-
-    private var scanToggle: some View {
-        Button {
-            if controller.isScanning {
-                controller.stopScanning()
-            } else {
-                controller.startScanning()
-            }
-        } label: {
-            Label(controller.isScanning ? "Stop scanning" : "Scan",
-                  systemImage: controller.isScanning ? "stop.circle" : "antenna.radiowaves.left.and.right")
-        }
-        .disabled(controller.connectionState != .idle)
     }
 }
 
+/// One plug: tap the row to open it, flip the switch to toggle it in place.
 private struct PlugRow: View {
-    let plug: DiscoveredPlug
+    let plug: PlugModel
+    let open: () -> Void
 
     var body: some View {
-        HStack {
-            Image(systemName: plug.isOn ? "lightbulb.fill" : "lightbulb")
-                .foregroundStyle(plug.isOn ? .yellow : .secondary)
-                .font(.title2)
-            VStack(alignment: .leading) {
-                Text(plug.advertisement.name.isEmpty ? "Zuli Smartplug" : plug.advertisement.name)
-                Text("RSSI \(plug.advertisement.rssi) dBm")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    Image(systemName: plug.isOn ? "lightbulb.fill" : "lightbulb")
+                        .foregroundStyle(plug.isOn ? .yellow : .secondary)
+                        .font(.title2)
+                        .frame(width: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(plug.name)
+                            .foregroundStyle(.primary)
+                        HStack(spacing: 4) {
+                            linkDot
+                            Text(plug.statusText)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            Spacer()
-            if plug.advertisement.available {
-                Text(plug.isOn ? "On · \(plug.brightness)%" : "Off")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("No advert data")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
+            .buttonStyle(.plain)
+
+            Toggle("Power", isOn: Binding(
+                get: { plug.isOn },
+                set: { on in Task { await plug.setOn(on) } }))
+                .labelsHidden()
+                .disabled(!plug.isConnected)
+        }
+        .sensoryFeedback(.selection, trigger: plug.commandTick)
+    }
+
+    @ViewBuilder
+    private var linkDot: some View {
+        switch plug.link {
+        case .connected:
+            Circle().fill(.green).frame(width: 6, height: 6)
+        case .connecting:
+            ProgressView().controlSize(.mini)
+        case .lost, .idle:
+            Circle().fill(.secondary.opacity(0.5)).frame(width: 6, height: 6)
         }
     }
 }

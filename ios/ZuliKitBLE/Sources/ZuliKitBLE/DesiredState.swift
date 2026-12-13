@@ -202,3 +202,27 @@ public enum ZuliStateStoreError: Error, Equatable {
         }
     }
 }
+// MARK: - Adopting device state
+
+extension DesiredSchedule {
+    /// Converts a device record back to human-friendly form (inverse of
+    /// `record()`): Sunday-first wire bit `(i+1) % 7` → Monday-first index i.
+    public init(record r: ScheduleRecord) {
+        let days = (0..<7).map { i in r.weekdays & (1 << ((i + 1) % 7)) != 0 }
+        self.init(action: r.action == .off ? .off : .on,
+                  hour: Int(r.hour), minute: Int(r.minute), second: Int(r.second),
+                  weekdays: days, enabled: r.enabled)
+    }
+}
+
+extension DesiredState {
+    /// Desired state that matches what the plug already has — used the first
+    /// time the app sees a plug, so syncing doesn't wipe schedules that were
+    /// set by another client.
+    public static func adopting(records: [ScheduleRecord], brightness: Int,
+                                clockSync: Bool = true) -> DesiredState {
+        DesiredState(schedules: records.prefix(zuliMaxSchedules).map(DesiredSchedule.init(record:)),
+                     brightness: min(100, max(0, brightness)),
+                     clockSync: clockSync)
+    }
+}

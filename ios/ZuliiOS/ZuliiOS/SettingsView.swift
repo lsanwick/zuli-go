@@ -5,16 +5,32 @@ import ZuliKitBLE
 /// Desired-state editor: schedules + configured brightness + clock policy.
 /// Saving stores per-serial and syncs to the connected plug.
 struct SettingsView: View {
-    @Environment(PlugController.self) private var controller
+    let plug: PlugModel
     @Environment(\.dismiss) private var dismiss
 
     @State private var editing: EditableSchedule?
     @State private var showingAdd = false
     @State private var saveError: String?
+    @State private var saved = false
 
     var body: some View {
         settingsList
-            .navigationTitle("Settings")
+            .navigationTitle("Schedules & settings")
+            .navigationBarBackButtonHidden(plug.hasUnsavedChanges)
+            .toolbar {
+                if plug.hasUnsavedChanges {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Discard") {
+                            plug.discardDesiredEdits()
+                            dismiss()
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { save() }
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
             .sheet(item: $editing) { editable in
                 editSheet(for: editable)
             }
@@ -26,53 +42,63 @@ struct SettingsView: View {
             } message: { message in
                 Text(message)
             }
+            .onDisappear {
+                // Leaving without saving (e.g. swipe back) drops the edits.
+                if !saved { plug.discardDesiredEdits() }
+            }
+    }
+
+    /// Saves on the phone and returns immediately; the plug syncs in the
+    /// background (status shows on the plug screen).
+    private func save() {
+        do {
+            try plug.saveDesired()
+            saved = true
+            dismiss()
+        } catch {
+            saveError = PlugHub.describe(error)
+        }
     }
 
     private var settingsList: some View {
         List {
             schedulesSection
-            Section("Power") {
-                Stepper("Configured brightness: \(controller.desired.brightness)%",
-                        value: brightnessBinding, in: 0...100)
-            }
-            Section("Clock") {
-                Toggle("Set plug clock from phone on sync", isOn: clockSyncBinding)
+            Section {
+                Stepper("Brightness when turned on: \(plug.desired.brightness)%",
+                        value: brightnessBinding, in: 1...100, step: 5)
+            } header: {
+                Text("Power")
             }
             Section {
-                Button("Save & sync") {
-                    Task {
-                        do {
-                            try await controller.saveDesired()
-                            dismiss()
-                        } catch {
-                            saveError = PlugController.describe(error)
-                        }
-                    }
-                }
+                Toggle("Set plug clock from phone", isOn: clockSyncBinding)
+            } header: {
+                Text("Clock")
+            } footer: {
+                Text("The plug forgets the time when it loses power; schedules need a correct clock.")
             }
         }
     }
 
     private var brightnessBinding: Binding<Int> {
-        Binding(get: { controller.desired.brightness },
-                set: { controller.setConfiguredBrightness($0) })
+        Binding(get: { plug.desired.brightness },
+                set: { plug.setConfiguredBrightness($0) })
     }
 
     private var clockSyncBinding: Binding<Bool> {
-        Binding(get: { controller.desired.clockSync },
-                set: { controller.setClockSync($0) })
+        Binding(get: { plug.desired.clockSync },
+                set: { plug.setClockSync($0) })
     }
 
     @ViewBuilder
     private var schedulesSection: some View {
-        Section("Schedules (\(controller.desired.schedules.count)/\(zuliMaxSchedules))") {
-            ForEach(Array(controller.desired.schedules.enumerated()), id: \.offset) { _, schedule in
+        Section("Schedules (\(plug.desired.schedules.count)/\(zuliMaxSchedules))") {
+            ForEach(Array(plug.desired.schedules.enumerated()), id: \.offset) { index, schedule in
                 ScheduleRow(schedule: schedule)
                     .contentShape(Rectangle())
-                    .onTapGesture { editing = EditableSchedule(schedule: schedule) }
+                    .onTapGesture { editing = EditableSchedule(index: index, schedule: schedule) }
                     .swipeActions {
                         Button("Delete", role: .destructive) {
-                            controller.removeSchedule(schedule)
+                            plug.removeSchedule(at: index)
                         }
                     }
             }
@@ -81,19 +107,19 @@ struct SettingsView: View {
             } label: {
                 Label("Add schedule", systemImage: "plus")
             }
-            .disabled(!controller.canAddSchedule)
+            .disabled(!plug.canAddSchedule)
         }
     }
 
     private func editSheet(for editable: EditableSchedule) -> some View {
         ScheduleEditorView(schedule: editable.schedule) { updated in
-            controller.updateSchedule(editable.schedule, with: updated)
+            plug.updateSchedule(at: editable.index, with: updated)
         }
     }
 
     private var addSheet: some View {
         ScheduleEditorView(schedule: DesiredSchedule(action: .off, hour: 8, minute: 0)) { added in
-            controller.addSchedule(added)
+            plug.addSchedule(added)
         }
     }
 
@@ -200,7 +226,7 @@ private struct ScheduleEditorView: View {
                     Toggle("Enabled", isOn: $enabled)
                 }
             }
-            .navigationTitle(schedule.action == .on ? "Edit — on" : "Edit — off")
+            .navigationTitle("Schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -226,7 +252,9 @@ private struct ScheduleEditorView: View {
                     }
                 }
             }
-            .alert("Invalid schedule", isPresented: .constant(validationError != nil),
+            .alert("Invalid schedule", isPresented: Binding(
+                get: { validationError != nil },
+                set: { if !$0 { validationError = nil } }),
                    presenting: validationError) { _ in
                 Button("OK", role: .cancel) { }
             } message: { message in
@@ -251,5 +279,6 @@ private struct ScheduleEditorView: View {
 // schedules must still be separately editable).
 private struct EditableSchedule: Identifiable {
     let id = UUID()
+    let index: Int
     let schedule: DesiredSchedule
 }

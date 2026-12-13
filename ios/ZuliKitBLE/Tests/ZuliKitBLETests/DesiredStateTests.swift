@@ -108,3 +108,22 @@ import ZuliKit
     #expect(snap.plugs.isEmpty)
     #expect(!snap.isEmptyScanning)
 }
+@Test func desiredScheduleRoundTripsThroughRecord() throws {
+    // Mon + Thu, the Go test vector (wire mask 0x12).
+    var days = Array(repeating: false, count: 7)
+    days[0] = true
+    days[3] = true
+    let s = DesiredSchedule(action: .on, hour: 7, minute: 30, second: 0, weekdays: days, enabled: false)
+    let rec = try s.record()
+    #expect(rec.weekdays == 0x12)
+    #expect(DesiredSchedule(record: rec) == s)
+}
+
+@Test func adoptingClampsAndKeepsSchedules() throws {
+    let rec = try DesiredSchedule(action: .off, hour: 22, minute: 0).record()
+    let st = DesiredState.adopting(records: [rec], brightness: 140)
+    #expect(st.brightness == 100)
+    #expect(st.schedules.count == 1)
+    #expect(st.schedules[0].allWeekdays)
+    try st.validate()
+}
