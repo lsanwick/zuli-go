@@ -33,7 +33,7 @@ enum ZuliCharKeys {
 /// All CB object references (`CBPeripheral`, `CBCharacteristic`, …) stay
 /// inside this class, keyed by `UUID`/`String`, so nothing non-Sendable
 /// crosses an isolation boundary.
-final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable {
+final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate, @unchecked Sendable {
     // MARK: Locked state
 
     private let lock = NSLock()
@@ -181,6 +181,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
         withLock {
             guard let manager else { return false }
             if let p = manager.retrievePeripherals(withIdentifiers: [pid]).first {
+                p.delegate = self
                 peripherals[pid] = p
                 return true
             }
@@ -225,7 +226,8 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
                 self.withLock {
                     self.profileCont = cont
                 }
-                let peripheral = self.peripherals[pid]
+                var peripheral: CBPeripheral?
+                self.withLock { peripheral = self.peripherals[pid] }
                 if let peripheral {
                     peripheral.discoverServices([CBUUID(string: ZuliUUID.service)])
                 } else {
@@ -378,6 +380,7 @@ extension BLECentral {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let localName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
         let cont: CheckedContinuation<ScannedAdvertisement, Error>? = withLock {
+            peripheral.delegate = self
             peripherals[peripheral.identifier] = peripheral
             let matches: Bool
             if let wanted = scanNameFilter {
@@ -421,23 +424,23 @@ extension BLECentral {
         }
         handler?(peripheral.identifier)
     }
+}
 
-    func centralManager(_ central: CBCentralManager, didDiscoverServices error: Error?) {
-        var pid: UUID?
-        var peripheral: CBPeripheral?
+// MARK: - CBPeripheralDelegate
+
+extension BLECentral {
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         var cont: CheckedContinuation<Void, Error>?
         withLock {
-            pid = activeProfilePID
-            if let pid { peripheral = peripherals[pid] }
             cont = profileCont
             profileCont = nil
-            activeProfilePID = nil
         }
         guard let cont else { return }
-        guard error == nil, let peripheral,
+        guard error == nil,
               let service = peripheral.services?.first(where: {
                   Self.charKey($0.uuid) == ZuliUUID.service.lowercased()
               }) else {
+            withLock { activeProfilePID = nil }
             cont.resume(throwing: ZuliBLEError.discoveryFailed(
                 error?.localizedDescription ?? "Zuli service not found on device"))
             return
@@ -445,7 +448,8 @@ extension BLECentral {
         peripheral.discoverCharacteristics(nil, for: service)
     }
 
-    func centralManager(_ central: CBCentralManager, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+    func peripheral(_ peripheral: CBPeripheral,
+                    didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         var cont: CheckedContinuation<Void, Error>?
         withLock {
             guard let pid = activeProfilePID else { return }
@@ -467,7 +471,7 @@ extension BLECentral {
         }
     }
 
-    func centralManager(_ central: CBCentralManager, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         withLock {
             let cont = writeCont
             writeCont = nil
@@ -479,7 +483,7 @@ extension BLECentral {
         }
     }
 
-    func centralManager(_ central: CBCentralManager, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if let error {
             withLock {
                 let c = readCont
