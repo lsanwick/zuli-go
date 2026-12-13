@@ -44,6 +44,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var disconnectTimes: [UUID: Date] = [:]
     private var scanNameFilter: String?
     private var activeProfilePID: UUID?
+    private var profileAttempts: Int = 0
     private var notificationStreams: [String: AsyncStream<Data>.Continuation] = [:]
 
     // One continuation slot per operation kind.
@@ -219,8 +220,15 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     }
 
     /// Discovers the Zuli service and all of its characteristics for `pid`.
+    /// Like the Go client, we discover the *full* profile (unfiltered) and
+    /// match UUIDs client-side — some firmwares mishandle a filtered
+    /// discoverServices — and retry, because discovery right after connect is
+    /// intermittently flaky.
     func discoverProfile(_ pid: UUID, timeout: TimeInterval = 10) async throws {
-        withLock { activeProfilePID = pid }
+        withLock {
+            activeProfilePID = pid
+            profileAttempts = 0
+        }
         do {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                 self.withLock {
@@ -229,7 +237,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
                 var peripheral: CBPeripheral?
                 self.withLock { peripheral = self.peripherals[pid] }
                 if let peripheral {
-                    peripheral.discoverServices([CBUUID(string: ZuliUUID.service)])
+                    peripheral.discoverServices(nil)
                 } else {
                     self.withLock {
                         let c = self.profileCont
@@ -432,20 +440,46 @@ extension BLECentral {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         var cont: CheckedContinuation<Void, Error>?
         withLock {
+            guard activeProfilePID != nil else { return }
             cont = profileCont
             profileCont = nil
         }
         guard let cont else { return }
-        guard error == nil,
-              let service = peripheral.services?.first(where: {
-                  Self.charKey($0.uuid) == ZuliUUID.service.lowercased()
-              }) else {
-            withLock { activeProfilePID = nil }
-            cont.resume(throwing: ZuliBLEError.discoveryFailed(
-                error?.localizedDescription ?? "Zuli service not found on device"))
+        let services = peripheral.services ?? []
+        if error == nil,
+           let service = services.first(where: {
+               Self.charKey($0.uuid) == ZuliUUID.service.lowercased()
+           }) {
+            peripheral.discoverCharacteristics(nil, for: service)
             return
         }
-        peripheral.discoverCharacteristics(nil, for: service)
+        // Zuli service not (yet) in the list: discovery right after connect
+        // is flaky (the Go client retries too), so retry a couple of times
+        // before giving up.
+        withLock { profileAttempts += 1 }
+        let attempt = withLock { profileAttempts }
+        if error == nil, attempt <= 2 {
+            self.scheduleTimeout(seconds: 0.3) { [weak self] in
+                guard let self else { return }
+                var p: CBPeripheral?
+                self.withLock {
+                    if self.activeProfilePID != nil { p = self.peripherals[self.activeProfilePID!] }
+                }
+                p?.discoverServices(nil)
+            }
+            return
+        }
+        let found = services.map { Self.charKey($0.uuid) }.joined(separator: ", ")
+        let detail: String
+        if let error {
+            detail = error.localizedDescription
+        } else if found.isEmpty {
+            detail = "device returned no services"
+        } else {
+            detail = "Zuli service not found on device (saw: \(found))"
+        }
+        withLock { activeProfilePID = nil }
+        cont.resume(throwing: ZuliBLEError.discoveryFailed(detail))
     }
 
     func peripheral(_ peripheral: CBPeripheral,
