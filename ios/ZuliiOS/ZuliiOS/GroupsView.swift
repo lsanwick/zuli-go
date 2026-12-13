@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuliKitBLE
 
 private enum GroupRoute: Hashable {
     case group(UUID)
@@ -169,6 +170,8 @@ struct GroupDetailView: View {
     let groupID: UUID
     let openPlug: (UUID) -> Void
     @State private var editing = false
+    @State private var editingSchedule: EditableSchedule?
+    @State private var addingSchedule = false
 
     var body: some View {
         if let group = store.group(groupID) {
@@ -211,6 +214,8 @@ struct GroupDetailView: View {
                     .controlSize(.large)
                 }
 
+                schedulesSection(group)
+
                 Section("Devices") {
                     if status.plugs.isEmpty {
                         Button("Add devices") { editing = true }
@@ -229,8 +234,66 @@ struct GroupDetailView: View {
             .sheet(isPresented: $editing) {
                 GroupEditor(group: group, isNew: false) { dismiss() }
             }
+            .sheet(item: $editingSchedule) { editable in
+                ScheduleEditorView(records: editable.records,
+                                   availableSlots: group.scheduleState.freeScheduleSlots + editable.records.count,
+                                   isNew: false) { records in
+                    store.replaceSchedule(in: groupID, editable.item, with: records)
+                }
+            }
+            .sheet(isPresented: $addingSchedule) {
+                ScheduleEditorView(records: DesiredSchedule.pair(startHour: 18, startMinute: 0,
+                                                                 endHour: 22, endMinute: 0,
+                                                                 days: Array(repeating: true, count: 7),
+                                                                 enabled: true),
+                                   availableSlots: group.scheduleState.freeScheduleSlots,
+                                   isNew: true) { records in
+                    store.replaceSchedule(in: groupID, nil, with: records)
+                }
+            }
         } else {
             ContentUnavailableView("Group deleted", systemImage: "trash")
+        }
+    }
+}
+
+extension GroupDetailView {
+    /// The group's schedules. Once it has any, they replace each device's
+    /// own schedules when the devices sync.
+    private func schedulesSection(_ group: PlugGroup) -> some View {
+        let state = group.scheduleState
+        let ownCount = GroupStatus(group, hub: hub).plugs.filter { $0.ownScheduleCount > 0 }.count
+        return Section {
+            ForEach(Array(state.scheduleItems.enumerated()), id: \.offset) { _, item in
+                let records = item.indices.map { state.schedules[$0] }
+                Button {
+                    editingSchedule = EditableSchedule(item: item, records: records)
+                } label: {
+                    ScheduleItemRow(records: records)
+                }
+                .tint(.primary)
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        store.replaceSchedule(in: group.id, item, with: [])
+                    }
+                }
+            }
+            Button {
+                addingSchedule = true
+            } label: {
+                Label("Add schedule", systemImage: "plus")
+            }
+            .disabled(state.freeScheduleSlots == 0)
+        } header: {
+            Text("Schedules")
+        } footer: {
+            if group.hasSchedules {
+                Text("These replace each device's own schedules when it syncs. A device that leaves the group goes back to its own.")
+            } else if ownCount > 0 {
+                Text("Devices use their own schedules for now. Adding one here replaces them on every device in the group.")
+            } else {
+                Text("Schedules added here run on every device in the group.")
+            }
         }
     }
 }

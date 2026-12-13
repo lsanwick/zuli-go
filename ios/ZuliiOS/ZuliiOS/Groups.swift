@@ -1,15 +1,27 @@
 import Foundation
 import ZuliKit
+import ZuliKitBLE
 import Observation
 
 /// A named set of plugs that can be switched together. Members are plug
 /// ids (CoreBluetooth peripheral identifiers, stable per phone). A plug is
 /// in at most one group.
-struct PlugGroup: Identifiable, Codable, Hashable {
+struct PlugGroup: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var icon: String = "square.grid.2x2"
     var members: [UUID] = []
+    /// The group's schedules. When there are any, sync puts these on every
+    /// member plug in place of the plug's own schedules.
+    var schedules: [DesiredSchedule]? = nil
+
+    var hasSchedules: Bool { !(schedules ?? []).isEmpty }
+
+    /// The schedules wrapped in a DesiredState, to reuse its pair/slot
+    /// helpers. Brightness and clock are unused.
+    var scheduleState: DesiredState {
+        DesiredState(schedules: schedules ?? [], brightness: 100, clockSync: true)
+    }
 }
 
 /// Groups, saved on the phone. Plugs that the hub no longer knows (forgotten)
@@ -57,6 +69,28 @@ final class GroupStore {
             groups.append(group)
         }
         persist()
+    }
+
+    /// Replaces one schedule item (append when `item` is nil, delete with
+    /// no records) and saves.
+    func replaceSchedule(in groupID: UUID, _ item: ScheduleItem?, with records: [DesiredSchedule]) {
+        guard let i = groups.firstIndex(where: { $0.id == groupID }) else { return }
+        var state = groups[i].scheduleState
+        state.replace(item, with: records)
+        groups[i].schedules = state.schedules.isEmpty ? nil : state.schedules
+        persist()
+    }
+
+    /// Tells every plug which group schedules (if any) replace its own.
+    /// Called whenever groups or the plug list change.
+    func applySchedules(to hub: PlugHub) {
+        for plug in hub.plugs {
+            if let g = group(containing: plug.id), let schedules = g.schedules, !schedules.isEmpty {
+                plug.setGroupSchedules(GroupSchedules(groupName: g.name, schedules: schedules))
+            } else {
+                plug.setGroupSchedules(nil)
+            }
+        }
     }
 
     func delete(_ id: UUID) {

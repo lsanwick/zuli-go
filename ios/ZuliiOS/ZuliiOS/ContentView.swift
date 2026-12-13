@@ -3,6 +3,8 @@ import ZuliKitBLE
 
 /// The app's two tabs: every device, and groups of them.
 struct ContentView: View {
+    @Environment(PlugHub.self) private var hub
+    @Environment(GroupStore.self) private var groups
     @State private var tab = "groups"
 
     var body: some View {
@@ -14,6 +16,9 @@ struct ContentView: View {
                 .tabItem { Label("Devices", systemImage: "powerplug") }
                 .tag("devices")
         }
+        // Group schedules replace their plugs' own; keep plugs told.
+        .onChange(of: groups.groups, initial: true) { groups.applySchedules(to: hub) }
+        .onChange(of: hub.plugs.map(\.id)) { groups.applySchedules(to: hub) }
     }
 }
 

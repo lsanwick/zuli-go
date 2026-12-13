@@ -277,8 +277,10 @@ struct PlugDetailView: View {
             NavigationLink {
                 SettingsView(plug: plug)
             } label: {
-                let n = plug.scheduleItems.count
-                LabeledContent("Schedules & settings", value: "\(n) schedule\(n == 1 ? "" : "s")")
+                let n = plug.groupSchedules == nil ? plug.scheduleItems.count : plug.effectiveScheduleCount
+                LabeledContent("Schedules & settings",
+                               value: "\(n) schedule\(n == 1 ? "" : "s")"
+                                   + (plug.groupSchedules.map { " · \($0.groupName)" } ?? ""))
             }
             .disabled(plug.serial == nil)
 

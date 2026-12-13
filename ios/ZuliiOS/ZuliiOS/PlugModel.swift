@@ -46,6 +46,11 @@ final class PlugModel: Identifiable {
     private(set) var desired = DesiredState.defaultState
     private var savedDesired = DesiredState.defaultState
     private(set) var isSyncing = false
+    /// A sync was asked for while one was running; run again after it.
+    @ObservationIgnored private var resyncRequested = false
+    /// Set while the plug is in a group that has schedules: those go to the
+    /// plug instead of its own (which stay saved for when it leaves).
+    private(set) var groupSchedules: GroupSchedules?
     private(set) var lastSync: SyncReport?
     /// Increments on every user command the plug accepted — drives haptics.
     private(set) var commandTick = 0
@@ -314,14 +319,49 @@ final class PlugModel: Identifiable {
     /// Reconciles the plug with the saved desired state (repairs schedules
     /// and clock after a power loss).
     func sync() async {
-        guard let session, link == .connected, !isSyncing else { return }
+        guard session != nil, link == .connected else { return }
+        guard !isSyncing else {
+            resyncRequested = true
+            return
+        }
         isSyncing = true
         defer { isSyncing = false }
-        do {
-            lastSync = try await ZuliSyncer().sync(session, desired: savedDesired)
-        } catch {
-            handle(error)
-        }
+        repeat {
+            resyncRequested = false
+            guard let session, link == .connected else { return }
+            do {
+                lastSync = try await ZuliSyncer().sync(session, desired: syncTarget)
+            } catch {
+                handle(error)
+                return
+            }
+        } while resyncRequested
+    }
+
+    /// What sync puts on the plug: the saved state, with the group's
+    /// schedules in place of the plug's own when it has any.
+    var syncTarget: DesiredState {
+        var state = savedDesired
+        if let groupSchedules { state.schedules = groupSchedules.schedules }
+        return state
+    }
+
+    /// Schedules in effect on the plug (the group's, or its own).
+    var effectiveScheduleCount: Int {
+        groupSchedules.map { DesiredState(schedules: $0.schedules, brightness: 100, clockSync: true).scheduleItems.count }
+            ?? savedDesired.scheduleItems.count
+    }
+
+    /// The plug's own saved schedules, for showing while a group's apply.
+    var ownScheduleCount: Int { savedDesired.scheduleItems.count }
+
+    /// Set by the group store. Syncs when the schedules to put on the plug
+    /// change.
+    func setGroupSchedules(_ value: GroupSchedules?) {
+        guard value != groupSchedules else { return }
+        let changed = value?.schedules != groupSchedules?.schedules
+        groupSchedules = value
+        if changed { Task { await sync() } }
     }
 
     // MARK: Commands (optimistic)
@@ -529,3 +569,9 @@ extension PlugModel {
     }
 }
 #endif
+
+/// A group's schedules, as they apply to one of its plugs.
+struct GroupSchedules: Equatable {
+    var groupName: String
+    var schedules: [DesiredSchedule]
+}

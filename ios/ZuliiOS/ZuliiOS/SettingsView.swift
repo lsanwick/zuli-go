@@ -91,6 +91,32 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var schedulesSection: some View {
+        if let group = plug.groupSchedules {
+            groupSchedulesSection(group)
+        } else {
+            ownSchedulesSection
+        }
+    }
+
+    /// Read-only: the group's schedules are what the plug runs.
+    private func groupSchedulesSection(_ group: GroupSchedules) -> some View {
+        let state = DesiredState(schedules: group.schedules, brightness: 100, clockSync: true)
+        return Section {
+            ForEach(Array(state.scheduleItems.enumerated()), id: \.offset) { _, item in
+                ScheduleItemRow(records: item.indices.map { state.schedules[$0] })
+            }
+        } header: {
+            Text("Schedules from \(group.groupName)")
+        } footer: {
+            let own = plug.ownScheduleCount
+            Text("Set on the group, and they replace this plug's own schedules. "
+                 + (own > 0 ? "Its own \(own == 1 ? "schedule comes" : "\(own) schedules come") back if it leaves the group."
+                            : "Edit them on the group."))
+        }
+    }
+
+    @ViewBuilder
+    private var ownSchedulesSection: some View {
         Section {
             ForEach(Array(plug.scheduleItems.enumerated()), id: \.offset) { _, item in
                 Button {
@@ -143,7 +169,7 @@ struct SettingsView: View {
 }
 
 /// One row: "18:00 – 22:00" for a pair, "On at 07:00" for a single.
-private struct ScheduleItemRow: View {
+struct ScheduleItemRow: View {
     let records: [DesiredSchedule]
 
     var body: some View {
@@ -219,7 +245,7 @@ func daysLabel(_ days: [Bool]) -> String {
 /// Add/edit a schedule: an on/off window by default, or a lone on or off
 /// timer. Days stay Monday-first (index 0 = Monday) and are the *start*
 /// days; an overnight window's off timer moves to the following days.
-private struct ScheduleEditorView: View {
+struct ScheduleEditorView: View {
     enum Kind: String, CaseIterable, Identifiable {
         case window = "On & off"
         case onOnly = "Only on"
@@ -408,7 +434,7 @@ private struct DayPicker: View {
 }
 
 // Sheet item for the schedule being edited.
-private struct EditableSchedule: Identifiable {
+struct EditableSchedule: Identifiable {
     let id = UUID()
     let item: ScheduleItem
     let records: [DesiredSchedule]
