@@ -25,9 +25,9 @@ struct PlugDetailView: View {
             if !plug.isOutOfRange {
                 controlSection
             }
+            syncSection
             powerSection
             deviceSection
-            syncSection
         }
         .navigationTitle(plug.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -199,6 +199,17 @@ struct PlugDetailView: View {
             }
             .disabled(!connected)
 
+            if let mode = plug.deviceInfo.mode {
+                Picker("Mode", selection: Binding(
+                    get: { mode },
+                    set: { m in Task { await plug.setMode(m) } }
+                )) {
+                    Text("Dimmable").tag(ZuliMode.dimmable)
+                    Text("Appliance").tag(ZuliMode.appliance)
+                }
+                .disabled(!connected)
+            }
+
             if plug.deviceInfo.mode != .appliance {
                 VStack(alignment: .leading) {
                     let shown = Int(sliderValue ?? Double(plug.desired.brightness))
@@ -241,17 +252,7 @@ struct PlugDetailView: View {
 
     @ViewBuilder
     private var deviceSection: some View {
-        Section("Device") {
-            if let mode = plug.deviceInfo.mode {
-                Picker("Mode", selection: Binding(
-                    get: { mode },
-                    set: { m in Task { await plug.setMode(m) } }
-                )) {
-                    Text("Dimmable").tag(ZuliMode.dimmable)
-                    Text("Appliance").tag(ZuliMode.appliance)
-                }
-                .disabled(!connected)
-            }
+        Section("Device info") {
             if let serial = plug.serial {
                 LabeledContent("Serial", value: serial)
             }
