@@ -25,6 +25,22 @@ enum PlugIcon {
         ("powerplug", "Plug"),
     ]
 
+    /// Icons for groups of plugs (rooms and scenes).
+    static let groupChoices: [(symbol: String, label: String)] = [
+        ("square.grid.2x2", "Group"),
+        ("house", "Home"),
+        ("sofa", "Living room"),
+        ("bed.double", "Bedroom"),
+        ("fork.knife", "Kitchen"),
+        ("desktopcomputer", "Office"),
+        ("tree", "Outdoors"),
+        ("car", "Garage"),
+        ("moon.stars", "Night"),
+        ("sun.max", "Morning"),
+        ("lightbulb.2", "Lights"),
+        ("party.popper", "Party"),
+    ]
+
     /// The symbol to draw: filled while on, if the symbol has a fill.
     static func symbol(_ base: String, on: Bool) -> String {
         guard on else { return base }
@@ -49,6 +65,7 @@ struct PlugIconView: View {
 struct PlugIconPicker: View {
     @Environment(\.dismiss) private var dismiss
     let selected: String
+    var choices: [(symbol: String, label: String)] = PlugIcon.choices
     let onPick: (String) -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 72), spacing: 12)]
@@ -57,7 +74,7 @@ struct PlugIconPicker: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(PlugIcon.choices, id: \.symbol) { choice in
+                    ForEach(choices, id: \.symbol) { choice in
                         Button {
                             onPick(choice.symbol)
                             dismiss()

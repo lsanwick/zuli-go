@@ -3,12 +3,14 @@ import SwiftUI
 @main
 struct ZuliiOSApp: App {
     @State private var hub = PlugHub()
+    @State private var groups = GroupStore()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(hub)
+                .environment(groups)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {

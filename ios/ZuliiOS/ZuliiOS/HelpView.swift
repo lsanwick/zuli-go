@@ -21,7 +21,7 @@ struct HelpView: View {
                     }
 
                     HelpItem(title: "Plugs you've seen stay listed",
-                             text: "A plug that's unplugged, too far away, or connected to another client (e.g. zuliserver) is greyed out with when it was last seen. It reconnects by itself when it's back.") {
+                             text: "A plug that's unplugged, too far away, or connected to another client is greyed out with when it was last seen. It reconnects by itself when it's back.") {
                         MockCard {
                             MockRow(icon: "heater.vertical", name: "Garage heater", status: "Out of range · seen 2 days ago",
                                     watts: nil, dot: .offline, rssi: nil, isOn: false, outOfRange: true)

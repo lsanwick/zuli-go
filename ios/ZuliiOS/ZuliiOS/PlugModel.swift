@@ -55,6 +55,11 @@ final class PlugModel: Identifiable {
         didSet { if isFocused && !oldValue { Task { await refresh() } } }
     }
 
+    #if DEBUG
+    @ObservationIgnored var isDemo = false
+    @ObservationIgnored var demoWatts = 0.0
+    #endif
+
     /// Not connected and no advertisement for a while: the plug is out of
     /// range, unplugged, or connected to another client. Kept up to date by
     /// the hub (`updateReachability`).
@@ -323,6 +328,9 @@ final class PlugModel: Identifiable {
     // MARK: Commands (optimistic)
 
     func setOn(_ on: Bool) async {
+        #if DEBUG
+        if isDemo, link == .connected { debugSetOn(on); return }
+        #endif
         guard let session, link == .connected else { return }
         let before = reading
         let target = savedDesired.brightness
@@ -476,6 +484,14 @@ final class PlugModel: Identifiable {
 
 #if DEBUG
 extension PlugModel {
+    /// Demo plugs switch instantly, with a made-up draw while on.
+    private func debugSetOn(_ on: Bool) {
+        let level = reading?.configuredBrightness ?? 100
+        reading = PlugReading(on: on, currentBrightness: on ? level : 0, configuredBrightness: level)
+        power = try? parsePower(Data([0x20, 0x00] + Self.powerBytes(on ? demoWatts : 0)))
+        commandTick += 1
+    }
+
     /// Fills in a fake connected plug for UI work in the simulator (no
     /// Bluetooth there). Launch with `-demoPlugs`. Debug builds only.
     func debugPopulate(serial: String, name: String, icon: String, on: Bool,
@@ -483,6 +499,8 @@ extension PlugModel {
         self.serial = serial
         customName = name
         self.icon = icon
+        isDemo = true
+        demoWatts = watts > 0 ? watts : 9.5
         link = .connected
         reading = PlugReading(on: on, currentBrightness: on ? UInt8(brightness) : 0,
                               configuredBrightness: UInt8(brightness))

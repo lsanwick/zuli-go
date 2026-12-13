@@ -1,7 +1,23 @@
 import SwiftUI
 import ZuliKitBLE
 
+/// The app's two tabs: every device, and groups of them.
 struct ContentView: View {
+    @SceneStorage("zuli.tab") private var tab = "devices"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            DevicesView()
+                .tabItem { Label("Devices", systemImage: "powerplug") }
+                .tag("devices")
+            GroupsView()
+                .tabItem { Label("Groups", systemImage: "square.grid.2x2") }
+                .tag("groups")
+        }
+    }
+}
+
+struct DevicesView: View {
     @Environment(PlugHub.self) private var hub
     @State private var path: [UUID] = []
     @State private var showingHelp = false
@@ -9,14 +25,8 @@ struct ContentView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .navigationTitle("Zuli")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("How it works", systemImage: "info.circle") {
-                            showingHelp = true
-                        }
-                    }
-                }
+                .navigationTitle("Devices")
+                .toolbar(.hidden, for: .navigationBar)
                 .sheet(isPresented: $showingHelp) {
                     HelpView()
                 }
@@ -31,9 +41,21 @@ struct ContentView: View {
     @ViewBuilder
     private var content: some View {
         if hub.plugs.isEmpty {
-            emptyState
+            VStack(spacing: 0) {
+                header.padding(.horizontal, 20)
+                emptyState
+            }
+            .background(Color(.systemGroupedBackground))
         } else {
             List {
+                Section {
+                    EmptyView()
+                } header: {
+                    header
+                        .textCase(nil)
+                        .foregroundStyle(.primary)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 0))
+                }
                 Section {
                     ForEach(hub.plugs) { plug in
                         PlugRow(plug: plug) {
@@ -52,6 +74,14 @@ struct ContentView: View {
                 } footer: {
                     footer
                 }
+            }
+        }
+    }
+
+    private var header: some View {
+        ScreenHeader(title: "Devices") {
+            Button("How it works", systemImage: "info.circle") {
+                showingHelp = true
             }
         }
     }
@@ -92,14 +122,35 @@ struct ContentView: View {
             ContentUnavailableView {
                 Label("Looking for plugs…", systemImage: "magnifyingglass")
             } description: {
-                Text("Plugs only advertise while nothing else is connected to them. Stop zuliserver or other BLE clients if a plug is missing.")
+                Text("Plugs only advertise while nothing else is connected to them. If a plug is missing, disconnect it from any other app or device.")
             }
         }
     }
 }
 
+/// Large screen title with its buttons on the same line (in place of the
+/// navigation bar, which puts buttons on a row above a large title).
+struct ScreenHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .center) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            trailing
+                .labelStyle(.iconOnly)
+                .font(.title2)
+                .buttonStyle(.borderless)
+        }
+        .padding(.top, 8)
+    }
+}
+
 /// One plug: tap the row to open it, flip the switch to toggle it in place.
-private struct PlugRow: View {
+struct PlugRow: View {
     let plug: PlugModel
     let open: () -> Void
 

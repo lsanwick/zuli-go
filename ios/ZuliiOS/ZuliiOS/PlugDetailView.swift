@@ -172,7 +172,7 @@ struct PlugDetailView: View {
                 Button("Forget this plug", role: .destructive) { confirmingForget = true }
             } footer: {
                 Text(plug.isOutOfRange
-                     ? "It will reconnect by itself when it's powered, in range, and not connected to another client (e.g. zuliserver)."
+                     ? "It will reconnect by itself when it's powered, in range, and not connected to another client."
                      : "Reconnects automatically when the plug is in range and not connected to another client.")
             }
             .confirmationDialog("Forget \(plug.name)?", isPresented: $confirmingForget, titleVisibility: .visible) {
