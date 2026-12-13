@@ -42,6 +42,7 @@ final class PlugHub {
         #if DEBUG
         loadDemoPlugsIfRequested()
         #endif
+        restoreKnownPlugs()
         scanner.start()
         scanTask = Task { [weak self] in
             guard let self else { return }
@@ -56,6 +57,9 @@ final class PlugHub {
         dialTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                let now = Date.now
+                for p in self.plugs { p.updateReachability(now: now) }
+                if now.timeIntervalSince(self.lastKnownSave) > 60 { self.saveKnownPlugs() }
                 for p in self.plugs where p.wantsConnect && !self.dialing.contains(p.id) {
                     self.dialing.insert(p.id)
                     Task {
@@ -97,6 +101,13 @@ final class PlugHub {
             byID[p.id] = p
             plugs.append(p)
         }
+        let garage = PlugModel(plug: DiscoveredPlug(peripheralID: UUID(uuidString: "00000000-0000-0000-0000-000000000009")!,
+                                                    advertisement: AdvertData()),
+                               store: store, names: names)
+        garage.debugPopulateOffline(serial: "ZSPDEMO9", name: "Garage heater", icon: "heater.vertical",
+                                    lastSeen: .now.addingTimeInterval(-2 * 86_400))
+        byID[garage.id] = garage
+        plugs.append(garage)
         applySavedOrder()
     }
     #endif
@@ -110,7 +121,61 @@ final class PlugHub {
         scanTask = nil
         dialTask = nil
         scanner.stop()
+        saveKnownPlugs()
         for p in plugs { await p.disconnect() }
+    }
+
+    // MARK: Known plugs
+
+    /// Every plug seen on this phone, so unreachable ones stay listed (as
+    /// out of range) instead of vanishing. Peripheral id → last seen.
+    @ObservationIgnored private let knownKey = "zuli.knownPlugs"
+    @ObservationIgnored private var lastKnownSave = Date.distantPast
+    @ObservationIgnored private var restored = false
+
+    private func restoreKnownPlugs() {
+        guard !restored else { return }
+        restored = true
+        let known = UserDefaults.standard.dictionary(forKey: knownKey) as? [String: Double] ?? [:]
+        for (key, seen) in known {
+            guard let id = UUID(uuidString: key), byID[id] == nil else { continue }
+            let p = PlugModel(plug: DiscoveredPlug(peripheralID: id, advertisement: AdvertData(),
+                                                   lastSeen: Date(timeIntervalSince1970: seen)),
+                              store: store, names: names)
+            p.markRestored()
+            byID[id] = p
+            plugs.append(p)
+        }
+        applySavedOrder()
+    }
+
+    private func saveKnownPlugs() {
+        lastKnownSave = .now
+        var known = UserDefaults.standard.dictionary(forKey: knownKey) as? [String: Double] ?? [:]
+        for p in plugs where p.lastSeen != .distantPast && !Self.isDemoID(p.id) {
+            known[p.id.uuidString] = p.lastSeen.timeIntervalSince1970
+        }
+        UserDefaults.standard.set(known, forKey: knownKey)
+    }
+
+    /// Demo plugs (debug `-demoPlugs`) use fixed all-zero-prefix IDs and are
+    /// never remembered.
+    private static func isDemoID(_ id: UUID) -> Bool {
+        id.uuidString.hasPrefix("00000000-0000-0000-0000-")
+    }
+
+    /// Removes a plug from the list and the phone's memory. Its name, icon
+    /// and schedules (keyed by serial) are kept, so if it turns up again it
+    /// comes back as it was.
+    func forget(_ plug: PlugModel) async {
+        await plug.disconnect()
+        plugs.removeAll { $0.id == plug.id }
+        byID[plug.id] = nil
+        var known = UserDefaults.standard.dictionary(forKey: knownKey) as? [String: Double] ?? [:]
+        known[plug.id.uuidString] = nil
+        UserDefaults.standard.set(known, forKey: knownKey)
+        let order = (UserDefaults.standard.stringArray(forKey: orderKey) ?? []).filter { $0 != plug.id.uuidString }
+        UserDefaults.standard.set(order, forKey: orderKey)
     }
 
     // MARK: Order
@@ -174,7 +239,10 @@ final class PlugHub {
                 added = true
             }
         }
-        if added { applySavedOrder() }
+        if added {
+            applySavedOrder()
+            saveKnownPlugs()
+        }
     }
 
     // MARK: Errors

@@ -6,7 +6,9 @@ import ZuliKitBLE
 /// opens instantly; it only raises the polling rate while visible.
 struct PlugDetailView: View {
     @Environment(PlugHub.self) private var hub
+    @Environment(\.dismiss) private var dismiss
     let plug: PlugModel
+    @State private var confirmingForget = false
 
     /// Slider position while dragging; committed on release.
     @State private var sliderValue: Double?
@@ -20,7 +22,9 @@ struct PlugDetailView: View {
             headerSection
             errorSection
             linkSection
-            controlSection
+            if !plug.isOutOfRange {
+                controlSection
+            }
             powerSection
             deviceSection
             syncSection
@@ -144,16 +148,42 @@ struct PlugDetailView: View {
             }
         case .idle, .lost:
             Section {
-                if case .lost(let reason) = plug.link {
+                if plug.isOutOfRange {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Out of range")
+                            if plug.lastSeen != .distantPast {
+                                Text("Last seen \(plug.lastSeen.formatted(date: .abbreviated, time: .shortened))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "wifi.slash")
+                    }
+                } else if case .lost(let reason) = plug.link {
                     Label(reason, systemImage: "bolt.horizontal.circle")
                         .foregroundStyle(.secondary)
                 } else {
                     Label("Not connected", systemImage: "bolt.horizontal.circle")
                         .foregroundStyle(.secondary)
                 }
-                Button("Reconnect now") { hub.reconnect(plug) }
+                Button("Try to connect now") { hub.reconnect(plug) }
+                Button("Forget this plug", role: .destructive) { confirmingForget = true }
             } footer: {
-                Text("Reconnects automatically when the plug is in range and not connected to another client.")
+                Text(plug.isOutOfRange
+                     ? "It will reconnect by itself when it's powered, in range, and not connected to another client (e.g. zuliserver)."
+                     : "Reconnects automatically when the plug is in range and not connected to another client.")
+            }
+            .confirmationDialog("Forget \(plug.name)?", isPresented: $confirmingForget, titleVisibility: .visible) {
+                Button("Forget", role: .destructive) {
+                    Task {
+                        await hub.forget(plug)
+                        dismiss()
+                    }
+                }
+            } message: {
+                Text("It's removed from the list. If the plug shows up again it's added back with its name, icon and schedules.")
             }
         }
     }
@@ -233,8 +263,10 @@ struct PlugDetailView: View {
                     Text(clock, format: .dateTime.weekday().hour().minute())
                 }
             }
-            LabeledContent("Signal") {
-                SignalLabel(rssi: plug.rssi)
+            if !plug.isOutOfRange {
+                LabeledContent("Signal") {
+                    SignalLabel(rssi: plug.rssi)
+                }
             }
         }
     }

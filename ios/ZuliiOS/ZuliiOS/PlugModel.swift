@@ -55,6 +55,36 @@ final class PlugModel: Identifiable {
         didSet { if isFocused && !oldValue { Task { await refresh() } } }
     }
 
+    /// Not connected and no advertisement for a while: the plug is out of
+    /// range, unplugged, or connected to another client. Kept up to date by
+    /// the hub (`updateReachability`).
+    private(set) var isOutOfRange = false
+
+    /// How long without an advertisement before a plug counts as out of
+    /// range (a disconnected plug advertises several times a second).
+    static let outOfRangeAfter: TimeInterval = 20
+
+    func updateReachability(now: Date = .now) {
+        let out: Bool
+        switch link {
+        case .connected, .connecting: out = false
+        case .idle, .lost: out = now.timeIntervalSince(lastSeen) > Self.outOfRangeAfter
+        }
+        if out != isOutOfRange { isOutOfRange = out }
+    }
+
+    /// For a plug restored from an earlier session: don't dial it until it
+    /// advertises again, and show it as out of range until then.
+    func markRestored() {
+        lostAt = .now
+        isOutOfRange = true
+    }
+
+    /// "seen 3 hours ago"
+    var lastSeenText: String {
+        lastSeen == .distantPast ? "never seen" : "seen " + lastSeen.formatted(.relative(presentation: .named))
+    }
+
     /// Reconnect backoff, reset by a successful connect.
     private(set) var failures = 0
     private(set) var retryAfter: Date = .distantPast
@@ -152,8 +182,10 @@ final class PlugModel: Identifiable {
             return isOn ? "On · \(brightness)%" : "Off"
 
         case .connecting(let phase): return phase
-        case .lost: return "Reconnecting…"
+        case .lost:
+            return isOutOfRange ? "Out of range · \(lastSeenText)" : "Reconnecting…"
         case .idle:
+            if isOutOfRange { return "Out of range · \(lastSeenText)" }
             if advertisement.available { return isOn ? "On · \(brightness)%" : "Off" }
             return "Not connected"
         }
@@ -183,6 +215,8 @@ final class PlugModel: Identifiable {
             names.remember(peripheral: id, serial: serial)
             loadLabels()
             link = .connected
+            lastSeen = .now
+            isOutOfRange = false
             failures = 0
             startPolling()
             Task { await self.afterConnect(serial: serial) }
@@ -390,6 +424,8 @@ final class PlugModel: Identifiable {
             power = try await session.power()
             // Signal is cheap and not a plug command; failures are ignored.
             if let r = try? await session.signalStrength() { liveRSSI = r }
+            // A connected plug doesn't advertise; the link counts as seen.
+            if Date.now.timeIntervalSince(lastSeen) > 10 { lastSeen = .now }
         } catch {
             handle(error)
         }
@@ -456,6 +492,14 @@ extension PlugModel {
         savedDesired = desired
         deviceInfo = DeviceInfo(firmware: "0.9.5.0", mode: .dimmable, clock: .now)
         lastSync = SyncReport()
+    }
+
+    func debugPopulateOffline(serial: String, name: String, icon: String, lastSeen: Date) {
+        self.serial = serial
+        customName = name
+        self.icon = icon
+        self.lastSeen = lastSeen
+        markRestored()
     }
 
     private static func powerBytes(_ watts: Double) -> [UInt8] {

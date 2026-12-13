@@ -28,6 +28,13 @@ struct ContentView: View {
                         PlugRow(plug: plug) {
                             path.append(plug.id)
                         }
+                        .swipeActions {
+                            if !plug.isConnected {
+                                Button("Forget", role: .destructive) {
+                                    Task { await hub.forget(plug) }
+                                }
+                            }
+                        }
                     }
                     // Long-press a row and drag to reorder.
                     .onMove { hub.move(from: $0, to: $1) }
@@ -44,7 +51,7 @@ struct ContentView: View {
         case .poweredOff: Text("Bluetooth is off.")
         case .unauthorized: Text("Bluetooth access is off for ZuliiOS in Settings.")
         default:
-            Text("Plugs connect automatically and stay connected while the app is open. A plug that's connected to another client (e.g. zuliserver) won't show up.")
+            Text("Plugs connect automatically and stay connected while the app is open. Plugs you've seen before stay listed; they show as out of range when they're unplugged, too far away, or connected to another client (e.g. zuliserver). Swipe to forget one.")
         }
     }
 
@@ -106,7 +113,9 @@ private struct PlugRow: View {
                                     .contentTransition(.numericText())
                             }
                             Spacer(minLength: 4)
-                            SignalBars(rssi: plug.rssi, height: 12)
+                            if !plug.isOutOfRange {
+                                SignalBars(rssi: plug.rssi, height: 12)
+                            }
                         }
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -122,7 +131,9 @@ private struct PlugRow: View {
                 set: { on in Task { await plug.setOn(on) } }))
                 .labelsHidden()
                 .disabled(!plug.isConnected)
+                .opacity(plug.isOutOfRange ? 0 : 1)
         }
+        .opacity(plug.isOutOfRange ? 0.55 : 1)
         .sensoryFeedback(.selection, trigger: plug.commandTick)
     }
 
