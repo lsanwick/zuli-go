@@ -38,16 +38,30 @@ final class GroupStore {
            let saved = try? JSONDecoder().decode([PlugGroup].self, from: data) {
             groups = Self.dedupe(saved)
         }
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demoPlugs"), groups.isEmpty {
-            func demo(_ i: Int) -> UUID { UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)")! }
-            groups = [
-                PlugGroup(name: "Downstairs", icon: "house", members: [demo(0), demo(2)]),
-                PlugGroup(name: "Office", icon: "desktopcomputer", members: [demo(1)]),
-                PlugGroup(name: "Garage", icon: "car", members: [demo(9)]),
-            ]
+    }
+
+    /// Example groups for demo mode, only when there are no groups yet (not
+    /// saved until edited).
+    func addDemoGroups() {
+        guard groups.isEmpty else { return }
+        func demo(_ i: Int) -> UUID { UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)")! }
+        groups = [
+            PlugGroup(name: "Downstairs", icon: "house", members: [demo(0), demo(2)]),
+            PlugGroup(name: "Office", icon: "desktopcomputer", members: [demo(1)]),
+            PlugGroup(name: "Garage", icon: "car", members: [demo(9)]),
+        ]
+    }
+
+    /// Leaving demo mode: takes demo plugs out of groups and drops groups
+    /// that only had demo plugs.
+    func removeDemoGroups() {
+        groups = groups.compactMap { g in
+            guard g.members.contains(where: PlugHub.isDemoID) else { return g }
+            var g = g
+            g.members.removeAll(where: PlugHub.isDemoID)
+            return g.members.isEmpty ? nil : g
         }
-        #endif
+        persist()
     }
 
     func group(_ id: UUID) -> PlugGroup? { groups.first { $0.id == id } }

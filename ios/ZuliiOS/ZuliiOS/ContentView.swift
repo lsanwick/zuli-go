@@ -107,29 +107,46 @@ struct DevicesView: View {
             ContentUnavailableView {
                 Label("Bluetooth access needed", systemImage: "lock.shield")
             } description: {
-                Text("Allow Bluetooth for ZuliiOS in Settings to find your plugs.")
+                Text("Allow Bluetooth for this app in Settings to find your plugs.")
             } actions: {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
+                demoButton
             }
         case .poweredOff:
-            ContentUnavailableView("Bluetooth is off",
-                                   systemImage: "antenna.radiowaves.left.and.right.slash",
-                                   description: Text("Turn on Bluetooth to find your plugs."))
+            ContentUnavailableView {
+                Label("Bluetooth is off", systemImage: "antenna.radiowaves.left.and.right.slash")
+            } description: {
+                Text("Turn on Bluetooth to find your plugs.")
+            } actions: {
+                demoButton
+            }
         case .unsupported:
-            ContentUnavailableView("Bluetooth unavailable",
-                                   systemImage: "exclamationmark.triangle",
-                                   description: Text("This device can't use Bluetooth LE. (The simulator has no Bluetooth.)"))
+            ContentUnavailableView {
+                Label("Bluetooth unavailable", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text("This device can't use Bluetooth LE.")
+            } actions: {
+                demoButton
+            }
         default:
             ContentUnavailableView {
                 Label("Looking for plugs…", systemImage: "magnifyingglass")
             } description: {
                 Text("Plugs only advertise while nothing else is connected to them. If a plug is missing, disconnect it from any other app or device.")
+            } actions: {
+                demoButton
             }
         }
+    }
+
+    /// Made-up plugs, for trying the app without one.
+    private var demoButton: some View {
+        Button("Try demo plugs") { hub.demoMode = true }
+            .buttonStyle(.bordered)
     }
 }
 

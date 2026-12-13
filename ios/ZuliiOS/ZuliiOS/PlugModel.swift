@@ -60,10 +60,10 @@ final class PlugModel: Identifiable {
         didSet { if isFocused && !oldValue { Task { await refresh() } } }
     }
 
-    #if DEBUG
-    @ObservationIgnored var isDemo = false
-    @ObservationIgnored var demoWatts = 0.0
-    #endif
+    /// A made-up plug from demo mode: commands change it locally and it
+    /// never touches Bluetooth.
+    @ObservationIgnored private(set) var isDemo = false
+    @ObservationIgnored private var demoWatts = 0.0
 
     /// Not connected and no advertisement for a while: the plug is out of
     /// range, unplugged, or connected to another client. Kept up to date by
@@ -206,6 +206,7 @@ final class PlugModel: Identifiable {
     /// starts polling. Sync runs afterwards in the background, so controls
     /// are usable as soon as the link is up.
     func connect() async {
+        if isDemo { return }
         if case .connecting = link { return }
         guard link != .connected else { return }
         link = .connecting("Connecting…")
@@ -238,6 +239,7 @@ final class PlugModel: Identifiable {
 
     /// Releases the link (app backgrounded or plug forgotten).
     func disconnect() async {
+        if isDemo { return }
         pollTask?.cancel()
         pollTask = nil
         if let session { await session.disconnect() }
@@ -252,6 +254,7 @@ final class PlugModel: Identifiable {
 
     /// Whether the hub should dial this plug now.
     var wantsConnect: Bool {
+        if isDemo { return false }
         switch link {
         case .idle, .lost: return Date.now >= retryAfter && lastSeen > lostAt
         default: return false
@@ -371,9 +374,7 @@ final class PlugModel: Identifiable {
     // MARK: Commands (optimistic)
 
     func setOn(_ on: Bool) async {
-        #if DEBUG
-        if isDemo, link == .connected { debugSetOn(on); return }
-        #endif
+        if isDemo, link == .connected { demoSetOn(on); return }
         guard let session, link == .connected else { return }
         let before = reading
         let target = savedDesired.brightness
@@ -407,6 +408,15 @@ final class PlugModel: Identifiable {
         desired.brightness = value
         savedDesired.brightness = value
         persist(savedDesired)
+        if isDemo {
+            if var r = reading {
+                r.configuredBrightness = UInt8(value)
+                if r.on { r.currentBrightness = UInt8(value) }
+                reading = r
+            }
+            commandTick += 1
+            return
+        }
         guard let session, link == .connected else { return }
         let wasOn = reading?.on == true
         if wasOn, var r = reading {
@@ -423,6 +433,11 @@ final class PlugModel: Identifiable {
     }
 
     func setMode(_ mode: ZuliMode) async {
+        if isDemo {
+            deviceInfo.mode = mode
+            commandTick += 1
+            return
+        }
         guard let session, link == .connected else { return }
         let before = deviceInfo.mode
         deviceInfo.mode = mode
@@ -524,19 +539,18 @@ final class PlugModel: Identifiable {
     }
 }
 
-#if DEBUG
 extension PlugModel {
     /// Demo plugs switch instantly, with a made-up draw while on.
-    private func debugSetOn(_ on: Bool) {
+    private func demoSetOn(_ on: Bool) {
         let level = reading?.configuredBrightness ?? 100
         reading = PlugReading(on: on, currentBrightness: on ? level : 0, configuredBrightness: level)
         power = try? parsePower(Data([0x20, 0x00] + Self.powerBytes(on ? demoWatts : 0)))
         commandTick += 1
     }
 
-    /// Fills in a fake connected plug for UI work in the simulator (no
-    /// Bluetooth there). Launch with `-demoPlugs`. Debug builds only.
-    func debugPopulate(serial: String, name: String, icon: String, on: Bool,
+    /// Fills in a made-up connected plug for demo mode (also used for UI
+    /// work in the simulator, which has no Bluetooth).
+    func populateDemo(serial: String, name: String, icon: String, on: Bool,
                        brightness: Int, watts: Double, rssi: Int, desired: DesiredState) {
         self.serial = serial
         customName = name
@@ -554,7 +568,8 @@ extension PlugModel {
         lastSync = SyncReport()
     }
 
-    func debugPopulateOffline(serial: String, name: String, icon: String, lastSeen: Date) {
+    func populateDemoOffline(serial: String, name: String, icon: String, lastSeen: Date) {
+        isDemo = true
         self.serial = serial
         customName = name
         self.icon = icon
@@ -571,7 +586,6 @@ extension PlugModel {
                 0x03, 0xae]
     }
 }
-#endif
 
 /// A group's schedules, as they apply to one of its plugs.
 struct GroupSchedules: Equatable {

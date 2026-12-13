@@ -11,6 +11,9 @@ struct ZuliiOSApp: App {
             ContentView()
                 .environment(hub)
                 .environment(groups)
+                .onChange(of: hub.demoMode, initial: true) { _, on in
+                    if on { groups.addDemoGroups() } else { groups.removeDemoGroups() }
+                }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {

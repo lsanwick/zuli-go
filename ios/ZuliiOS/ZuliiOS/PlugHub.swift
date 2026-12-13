@@ -39,9 +39,7 @@ final class PlugHub {
     func activate() {
         guard !isActive else { return }
         isActive = true
-        #if DEBUG
-        loadDemoPlugsIfRequested()
-        #endif
+        if demoMode { loadDemoPlugs() }
         restoreKnownPlugs()
         scanner.start()
         scanTask = Task { [weak self] in
@@ -72,10 +70,22 @@ final class PlugHub {
         }
     }
 
-    #if DEBUG
-    /// `-demoPlugs` launch argument: fake plugs for UI work in the simulator.
-    func loadDemoPlugsIfRequested() {
-        guard ProcessInfo.processInfo.arguments.contains("-demoPlugs"), plugs.isEmpty else { return }
+    // MARK: Demo mode
+
+    /// Made-up plugs for trying the app without one (and for App Review).
+    /// Saved across launches; the `-demoPlugs` launch argument turns it on
+    /// for one run (simulator UI work).
+    var demoMode: Bool = UserDefaults.standard.bool(forKey: "zuli.demoMode")
+        || ProcessInfo.processInfo.arguments.contains("-demoPlugs") {
+        didSet {
+            guard demoMode != oldValue else { return }
+            UserDefaults.standard.set(demoMode, forKey: "zuli.demoMode")
+            if demoMode { loadDemoPlugs() } else { removeDemoPlugs() }
+        }
+    }
+
+    private func loadDemoPlugs() {
+        guard !plugs.contains(where: { Self.isDemoID($0.id) }) else { return }
         let weekdays = [true, true, true, true, true, false, false]
         let demos: [(String, String, Bool, Int, Double, Int, [DesiredSchedule])] = [
             ("Living room lamp", "lamp.floor", true, 80, 42.3, -58,
@@ -95,7 +105,7 @@ final class PlugHub {
             let id = UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)") ?? UUID()
             let p = PlugModel(plug: DiscoveredPlug(peripheralID: id, advertisement: advert),
                               store: store, names: names)
-            p.debugPopulate(serial: "ZSPDEMO\(i)", name: d.0, icon: d.1, on: d.2, brightness: d.3,
+            p.populateDemo(serial: "ZSPDEMO\(i)", name: d.0, icon: d.1, on: d.2, brightness: d.3,
                             watts: d.4, rssi: d.5,
                             desired: DesiredState(schedules: d.6, brightness: d.3, clockSync: true))
             byID[p.id] = p
@@ -104,13 +114,17 @@ final class PlugHub {
         let garage = PlugModel(plug: DiscoveredPlug(peripheralID: UUID(uuidString: "00000000-0000-0000-0000-000000000009")!,
                                                     advertisement: AdvertData()),
                                store: store, names: names)
-        garage.debugPopulateOffline(serial: "ZSPDEMO9", name: "Garage heater", icon: "heater.vertical",
+        garage.populateDemoOffline(serial: "ZSPDEMO9", name: "Garage heater", icon: "heater.vertical",
                                     lastSeen: .now.addingTimeInterval(-2 * 86_400))
         byID[garage.id] = garage
         plugs.append(garage)
         applySavedOrder()
     }
-    #endif
+
+    private func removeDemoPlugs() {
+        plugs.removeAll { Self.isDemoID($0.id) }
+        byID = byID.filter { !Self.isDemoID($0.key) }
+    }
 
     /// App went to the background: release every plug.
     func deactivate() async {
@@ -158,9 +172,8 @@ final class PlugHub {
         UserDefaults.standard.set(known, forKey: knownKey)
     }
 
-    /// Demo plugs (debug `-demoPlugs`) use fixed all-zero-prefix IDs and are
-    /// never remembered.
-    private static func isDemoID(_ id: UUID) -> Bool {
+    /// Demo plugs use fixed all-zero-prefix IDs and are never remembered.
+    static func isDemoID(_ id: UUID) -> Bool {
         id.uuidString.hasPrefix("00000000-0000-0000-0000-")
     }
 

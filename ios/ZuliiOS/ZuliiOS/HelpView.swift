@@ -4,6 +4,7 @@ import SwiftUI
 /// with a small mock of the real row so it reads like a screenshot.
 struct HelpView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(PlugHub.self) private var hub
 
     var body: some View {
         NavigationStack {
@@ -98,6 +99,19 @@ struct HelpView: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
                         }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("No plug handy?").font(.headline)
+                        Toggle("Demo plugs", isOn: Binding(get: { hub.demoMode },
+                                                           set: { hub.demoMode = $0 }))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(Color(.secondarySystemGroupedBackground),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        Text("Adds a few made-up plugs and groups so you can try everything. They don't use Bluetooth, and turning this off removes them.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(20)
