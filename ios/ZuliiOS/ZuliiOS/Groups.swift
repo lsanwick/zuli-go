@@ -3,7 +3,8 @@ import ZuliKit
 import Observation
 
 /// A named set of plugs that can be switched together. Members are plug
-/// ids (CoreBluetooth peripheral identifiers, stable per phone).
+/// ids (CoreBluetooth peripheral identifiers, stable per phone). A plug is
+/// in at most one group.
 struct PlugGroup: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
@@ -23,7 +24,7 @@ final class GroupStore {
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let saved = try? JSONDecoder().decode([PlugGroup].self, from: data) {
-            groups = saved
+            groups = Self.dedupe(saved)
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demoPlugs"), groups.isEmpty {
@@ -39,8 +40,17 @@ final class GroupStore {
 
     func group(_ id: UUID) -> PlugGroup? { groups.first { $0.id == id } }
 
-    /// Adds or replaces a group.
+    /// The group a plug is in, if any.
+    func group(containing plug: UUID) -> PlugGroup? {
+        groups.first { $0.members.contains(plug) }
+    }
+
+    /// Adds or replaces a group. Its plugs leave any other group.
     func save(_ group: PlugGroup) {
+        let moved = Set(group.members)
+        for i in groups.indices where groups[i].id != group.id {
+            groups[i].members.removeAll { moved.contains($0) }
+        }
         if let i = groups.firstIndex(where: { $0.id == group.id }) {
             groups[i] = group
         } else {
@@ -59,6 +69,16 @@ final class GroupStore {
         persist()
     }
 
+    /// Older saves allowed a plug in several groups: keep the first.
+    private static func dedupe(_ groups: [PlugGroup]) -> [PlugGroup] {
+        var seen = Set<UUID>()
+        return groups.map { g in
+            var g = g
+            g.members = g.members.filter { seen.insert($0).inserted }
+            return g
+        }
+    }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(groups) {
             UserDefaults.standard.set(data, forKey: key)
@@ -72,7 +92,10 @@ struct GroupStatus {
     let plugs: [PlugModel]
 
     init(_ group: PlugGroup, hub: PlugHub) {
-        plugs = group.members.compactMap { hub.plug($0) }
+        // Read the observed list (not the hub's id index) so views update
+        // as plugs appear after launch.
+        let byID = Dictionary(hub.plugs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        plugs = group.members.compactMap { byID[$0] }
     }
 
     var count: Int { plugs.count }

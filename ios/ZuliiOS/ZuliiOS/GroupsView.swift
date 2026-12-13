@@ -110,7 +110,7 @@ private struct GroupCard: View {
                 Text(group.name.isEmpty ? "Untitled" : group.name)
                     .font(.headline)
                     .lineLimit(1)
-                Text(status.devicesText + " · " + status.stateText)
+                Text(status.count == 0 ? status.stateText : status.devicesText + " · " + status.stateText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -246,6 +246,12 @@ struct GroupEditor: View {
 
     @State private var pickingIcon = false
     @State private var confirmingDelete = false
+
+    /// The saved group (other than this one) the plug is in now.
+    private func otherGroup(of plug: UUID) -> PlugGroup? {
+        guard let g = store.group(containing: plug), g.id != group.id else { return nil }
+        return g
+    }
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -288,7 +294,13 @@ struct GroupEditor: View {
                                     .frame(width: 28)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(plug.name).foregroundStyle(.primary)
-                                    Text(plug.statusText).font(.caption).foregroundStyle(.secondary)
+                                    if let other = otherGroup(of: plug.id) {
+                                        Text(member ? "Moves from \(other.name)" : "In \(other.name)")
+                                            .font(.caption)
+                                            .foregroundStyle(member ? Color.orange : Color.secondary)
+                                    } else {
+                                        Text(plug.statusText).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                                 Spacer()
                                 Image(systemName: member ? "checkmark.circle.fill" : "circle")
@@ -303,7 +315,7 @@ struct GroupEditor: View {
                 } header: {
                     Text("Devices")
                 } footer: {
-                    Text("A device can be in more than one group.")
+                    Text("A device is in one group at a time. Adding one that's in another group moves it here.")
                 }
 
                 if !isNew {

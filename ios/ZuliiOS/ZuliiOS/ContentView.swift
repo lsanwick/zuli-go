@@ -3,16 +3,16 @@ import ZuliKitBLE
 
 /// The app's two tabs: every device, and groups of them.
 struct ContentView: View {
-    @SceneStorage("zuli.tab") private var tab = "devices"
+    @State private var tab = "groups"
 
     var body: some View {
         TabView(selection: $tab) {
-            DevicesView()
-                .tabItem { Label("Devices", systemImage: "powerplug") }
-                .tag("devices")
             GroupsView()
                 .tabItem { Label("Groups", systemImage: "square.grid.2x2") }
                 .tag("groups")
+            DevicesView()
+                .tabItem { Label("Devices", systemImage: "powerplug") }
+                .tag("devices")
         }
     }
 }
