@@ -106,4 +106,4 @@ The REST contract lives in [`api/openapi.yaml`](api/openapi.yaml).
 
 ## License
 
-MIT. Protocol notes: [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol).
+MIT, see [LICENSE](LICENSE). Protocol notes: [wiki](https://github.com/lsanwick/zuli-go/wiki/BLE-Protocol).
