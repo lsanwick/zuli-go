@@ -88,8 +88,7 @@ private struct PlugRow: View {
         HStack(spacing: 12) {
             Button(action: open) {
                 HStack(spacing: 12) {
-                    Image(systemName: plug.isOn ? "lightbulb.fill" : "lightbulb")
-                        .foregroundStyle(plug.isOn ? .yellow : .secondary)
+                    PlugIconView(symbol: plug.icon, isOn: plug.isOn)
                         .font(.title2)
                         .frame(width: 32)
                     VStack(alignment: .leading, spacing: 2) {
@@ -98,6 +97,15 @@ private struct PlugRow: View {
                         HStack(spacing: 4) {
                             linkDot
                             Text(plug.statusText)
+                            if let watts = plug.wattsText {
+                                Text("·")
+                                Text(watts)
+                                    .monospacedDigit()
+                                    .contentTransition(.numericText())
+                            }
+                            Spacer(minLength: 4)
+                            SignalBars(rssi: plug.rssi)
+                                .font(.caption2)
                         }
                         .font(.caption)
                         .foregroundStyle(.secondary)

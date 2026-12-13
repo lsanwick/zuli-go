@@ -10,11 +10,14 @@ struct PlugDetailView: View {
 
     /// Slider position while dragging; committed on release.
     @State private var sliderValue: Double?
-    @State private var renaming = false
-    @State private var newName = ""
+    @State private var editingName = false
+    @State private var draftName = ""
+    @State private var choosingIcon = false
+    @FocusState private var nameFieldFocused: Bool
 
     var body: some View {
         List {
+            headerSection
             errorSection
             linkSection
             controlSection
@@ -23,19 +26,9 @@ struct PlugDetailView: View {
             syncSection
         }
         .navigationTitle(plug.name)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Rename") {
-                    newName = plug.customName
-                    renaming = true
-                }
-                .disabled(plug.serial == nil)
-            }
-        }
-        .alert("Rename plug", isPresented: $renaming) {
-            TextField("Name", text: $newName)
-            Button("Save") { plug.rename(to: newName) }
-            Button("Cancel", role: .cancel) { }
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $choosingIcon) {
+            PlugIconPicker(selected: plug.icon) { plug.setIcon($0) }
         }
         .refreshable { await plug.refresh() }
         .sensoryFeedback(.success, trigger: plug.commandTick)
@@ -46,6 +39,84 @@ struct PlugDetailView: View {
     private var connected: Bool { plug.isConnected }
 
     // MARK: Sections
+
+    /// Icon (tap to change) and name with a pencil to edit it in place.
+    private var headerSection: some View {
+        Section {
+            HStack(spacing: 14) {
+                Button { choosingIcon = true } label: {
+                    PlugIconView(symbol: plug.icon, isOn: plug.isOn)
+                        .font(.system(size: 30))
+                        .frame(width: 56, height: 56)
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(alignment: .bottomTrailing) {
+                            if plug.canEditLabels {
+                                Image(systemName: "pencil.circle.fill")
+                                    .font(.footnote)
+                                    .foregroundStyle(.white, Color.accentColor)
+                                    .offset(x: 4, y: 4)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .disabled(!plug.canEditLabels)
+                .accessibilityLabel("Change icon")
+
+                VStack(alignment: .leading, spacing: 2) {
+                    if editingName {
+                        TextField(plug.advertisement.name.isEmpty ? "Name" : plug.advertisement.name,
+                                  text: $draftName)
+                            .font(.title3.weight(.semibold))
+                            .textInputAutocapitalization(.words)
+                            .submitLabel(.done)
+                            .focused($nameFieldFocused)
+                            .onSubmit(commitName)
+                    } else {
+                        Text(plug.name)
+                            .font(.title3.weight(.semibold))
+                    }
+                    HStack(spacing: 6) {
+                        Text(plug.statusText)
+                        if let watts = plug.wattsText {
+                            Text("·")
+                            Text(watts).monospacedDigit()
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Button {
+                    if editingName {
+                        commitName()
+                    } else {
+                        draftName = plug.customName
+                        editingName = true
+                        nameFieldFocused = true
+                    }
+                } label: {
+                    Image(systemName: editingName ? "checkmark.circle.fill" : "pencil")
+                        .font(.title3)
+                }
+                .buttonStyle(.borderless)
+                .disabled(!plug.canEditLabels)
+                .accessibilityLabel(editingName ? "Save name" : "Rename")
+            }
+            .padding(.vertical, 4)
+        } footer: {
+            if !plug.canEditLabels {
+                Text("Name and icon can be set once the plug has connected.")
+            }
+        }
+    }
+
+    private func commitName() {
+        plug.rename(to: draftName)
+        editingName = false
+        nameFieldFocused = false
+    }
 
     @ViewBuilder
     private var errorSection: some View {
@@ -94,7 +165,7 @@ struct PlugDetailView: View {
                 set: { on in Task { await plug.setOn(on) } }
             )) {
                 Label(plug.isOn ? "On" : "Off",
-                      systemImage: plug.isOn ? "lightbulb.fill" : "lightbulb")
+                      systemImage: PlugIcon.symbol(plug.icon, on: plug.isOn))
             }
             .disabled(!connected)
 
@@ -162,7 +233,9 @@ struct PlugDetailView: View {
                     Text(clock, format: .dateTime.weekday().hour().minute())
                 }
             }
-            LabeledContent("Signal", value: "\(plug.advertisement.rssi) dBm")
+            LabeledContent("Signal") {
+                SignalLabel(rssi: plug.rssi)
+            }
         }
     }
 

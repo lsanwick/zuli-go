@@ -67,6 +67,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var profileOp: Pending<Void>?
     private var writeOp: Pending<Void>?
     private var readOp: Pending<Data>?
+    private var rssiOp: Pending<Int>?
 
     /// Notified (on the CB queue) when a connection we hold drops, for any
     /// reason. The session uses this to notice unexpected disconnects.
@@ -340,6 +341,18 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
 
+    /// Reads the live signal strength (dBm) of a connected peripheral.
+    func readRSSI(_ pid: UUID, timeout: TimeInterval = 3) async throws -> Int {
+        guard let peripheral = withLock({ peripherals[pid] }), peripheral.state == .connected else {
+            throw ZuliBLEError.notConnected
+        }
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Int, Error>) in
+            let token = self.install(\.rssiOp, cont)
+            peripheral.readRSSI()
+            self.armTimeout(\.rssiOp, token: token, seconds: timeout)
+        }
+    }
+
     /// Subscribes (or unsubscribes) to notifications on a characteristic.
     /// Fire-and-forget: CoreBluetooth's permission callback is not awaited.
     func setNotify(_ pid: UUID, characteristicKey: String, enable: Bool) {
@@ -369,6 +382,8 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     /// Resumes every pending operation with a connection error.
     private func failPending(_ error: Error?) {
         let message = error?.localizedDescription ?? "connection lost"
+        let rssi = take(\.rssiOp)
+        rssi?.resume(throwing: ZuliBLEError.readFailed(message))
         let (connect, profile, write, read, streams) = withLock {
             activeProfilePID = nil
             pendingServiceDiscoveries = 0
@@ -503,6 +518,15 @@ extension BLECentral {
             return takeLocked(\.profileOp)
         }
         cont?.resume()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
+        guard let cont = take(\.rssiOp) else { return }
+        if let error {
+            cont.resume(throwing: ZuliBLEError.readFailed(error.localizedDescription))
+        } else {
+            cont.resume(returning: RSSI.intValue)
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {

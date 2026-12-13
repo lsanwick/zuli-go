@@ -181,6 +181,13 @@ public actor ZuliPlugSession {
         try checkStatus(resp, op)
     }
 
+    /// Live signal strength of the link in dBm (not a plug command, so it
+    /// doesn't take the command lock).
+    public func signalStrength() async throws -> Int {
+        guard state == .connected, let pid = peripheralID else { throw ZuliBLEError.notConnected }
+        return try await central.readRSSI(pid)
+    }
+
     // MARK: Device operations (mirror zuli.Device)
 
     /// Device serial number (plain GATT read on ffffff09), e.g.

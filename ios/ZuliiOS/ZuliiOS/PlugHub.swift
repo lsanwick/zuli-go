@@ -9,9 +9,8 @@ import ZuliKitBLE
 /// - The scanner runs while the app is active. Each new plug becomes a
 ///   `PlugModel` and stays in the list — connected plugs stop advertising,
 ///   so the scan alone can't be the list.
-/// - One dial at a time (connects compete for the radio); the plug the user
-///   is looking at goes first. Dropped links redial with backoff once the
-///   plug advertises again.
+/// - All plugs are dialed in parallel as soon as they're seen. Dropped links
+///   redial with backoff once the plug advertises again.
 /// - In the background every link is released: the plugs run their own
 ///   schedules, and other clients (e.g. zuliserver) can use them.
 @MainActor
@@ -25,8 +24,10 @@ final class PlugHub {
     @ObservationIgnored private var byID: [UUID: PlugModel] = [:]
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var dialTask: Task<Void, Never>?
+    /// Plugs with a connect in flight.
+    @ObservationIgnored private var dialing: Set<UUID> = []
     @ObservationIgnored private let store: DesiredStore = UserDefaultsDesiredStore()
-    @ObservationIgnored private let names = PlugNameStore()
+    @ObservationIgnored private let names = PlugLabelStore()
 
     var connectedCount: Int { plugs.filter(\.isConnected).count }
 
@@ -46,14 +47,20 @@ final class PlugHub {
                 self.ingest(snap)
             }
         }
+        // Dial every plug that wants a link at once: each plug has its own
+        // session (and CBCentralManager), and CoreBluetooth runs the
+        // connects in parallel.
         dialTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if let next = self.nextToDial() {
-                    await next.connect()
-                } else {
-                    try? await Task.sleep(for: .milliseconds(300))
+                for p in self.plugs where p.wantsConnect && !self.dialing.contains(p.id) {
+                    self.dialing.insert(p.id)
+                    Task {
+                        await p.connect()
+                        self.dialing.remove(p.id)
+                    }
                 }
+                try? await Task.sleep(for: .milliseconds(250))
             }
         }
     }
@@ -102,11 +109,6 @@ final class PlugHub {
         }
     }
 
-    private func nextToDial() -> PlugModel? {
-        let candidates = plugs.filter(\.wantsConnect)
-        return candidates.first(where: \.isFocused) ?? candidates.first
-    }
-
     // MARK: Errors
 
     static func describe(_ error: Error) -> String {
@@ -126,33 +128,48 @@ final class PlugHub {
     }
 }
 
-/// User-given plug names, keyed by serial (stable across reinstalls), plus
-/// the peripheral-identifier → serial mapping learned on connect so the
-/// list can show names before a plug is connected.
-struct PlugNameStore: Sendable {
+/// User-given plug names and icons, keyed by serial (stable across
+/// reinstalls), plus the peripheral-identifier → serial mapping learned on
+/// connect so the list can show labels before a plug is connected.
+struct PlugLabelStore: Sendable {
     private let namesKey = "zuli.names"
+    private let iconsKey = "zuli.icons"
     private let serialsKey = "zuli.peripheralSerials"
     private var defaults: UserDefaults { .standard }
 
     func name(for serial: String) -> String? {
-        let n = (defaults.dictionary(forKey: namesKey) as? [String: String])?[serial]
-        return (n?.isEmpty ?? true) ? nil : n
+        value(namesKey, serial)
     }
 
     func setName(_ name: String, for serial: String) {
-        var all = defaults.dictionary(forKey: namesKey) as? [String: String] ?? [:]
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        all[serial] = trimmed.isEmpty ? nil : trimmed
-        defaults.set(all, forKey: namesKey)
+        set(namesKey, serial, trimmed.isEmpty ? nil : trimmed)
+    }
+
+    func icon(for serial: String) -> String? {
+        value(iconsKey, serial)
+    }
+
+    func setIcon(_ symbol: String, for serial: String) {
+        set(iconsKey, serial, symbol)
     }
 
     func serial(for peripheral: UUID) -> String? {
-        (defaults.dictionary(forKey: serialsKey) as? [String: String])?[peripheral.uuidString]
+        value(serialsKey, peripheral.uuidString)
     }
 
     func remember(peripheral: UUID, serial: String) {
-        var all = defaults.dictionary(forKey: serialsKey) as? [String: String] ?? [:]
-        all[peripheral.uuidString] = serial
-        defaults.set(all, forKey: serialsKey)
+        set(serialsKey, peripheral.uuidString, serial)
+    }
+
+    private func value(_ dict: String, _ key: String) -> String? {
+        let v = (defaults.dictionary(forKey: dict) as? [String: String])?[key]
+        return (v?.isEmpty ?? true) ? nil : v
+    }
+
+    private func set(_ dict: String, _ key: String, _ value: String?) {
+        var all = defaults.dictionary(forKey: dict) as? [String: String] ?? [:]
+        all[key] = value
+        defaults.set(all, forKey: dict)
     }
 }

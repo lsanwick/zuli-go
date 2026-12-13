@@ -36,6 +36,9 @@ final class PlugModel: Identifiable {
     private(set) var serial: String?
     private(set) var reading: PlugReading?
     private(set) var power: PowerReading?
+    /// Live link signal (dBm) while connected; nil falls back to the
+    /// advertisement's RSSI.
+    private(set) var liveRSSI: Int?
     private(set) var deviceInfo = DeviceInfo()
     /// Last command/sync error; links that drop show in `link` instead.
     var lastError: String?
@@ -47,8 +50,7 @@ final class PlugModel: Identifiable {
     /// Increments on every user command the plug accepted — drives haptics.
     private(set) var commandTick = 0
 
-    /// True while the plug's detail screen is open: poll faster and include
-    /// the power meter.
+    /// True while the plug's detail screen is open: poll faster.
     var isFocused = false {
         didSet { if isFocused && !oldValue { Task { await refresh() } } }
     }
@@ -64,36 +66,51 @@ final class PlugModel: Identifiable {
     @ObservationIgnored private var session: ZuliPlugSession?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private let store: DesiredStore
-    @ObservationIgnored private let names: PlugNameStore
+    @ObservationIgnored private let names: PlugLabelStore
     /// Called when the link drops, so the hub can schedule a reconnect.
     @ObservationIgnored var onLinkLost: (() -> Void)?
 
-    init(plug: DiscoveredPlug, store: DesiredStore, names: PlugNameStore) {
+    /// User-chosen name and SF Symbol, keyed by serial. Stored (observed)
+    /// copies of the label store so the list redraws when they change.
+    private(set) var customName: String = ""
+    private(set) var icon: String = PlugIcon.defaultSymbol
+
+    init(plug: DiscoveredPlug, store: DesiredStore, names: PlugLabelStore) {
         id = plug.id
         advertisement = plug.advertisement
         lastSeen = plug.lastSeen
         self.store = store
         self.names = names
         serial = names.serial(for: plug.id)
+        loadLabels()
     }
 
     // MARK: Presentation
 
     var name: String {
-        if let serial, let n = names.name(for: serial) { return n }
+        if !customName.isEmpty { return customName }
         return advertisement.name.isEmpty ? zuliAdvertisedName : advertisement.name
     }
 
-    var customName: String {
-        guard let serial else { return "" }
-        return names.name(for: serial) ?? ""
-    }
+    /// Labels can only be stored once the serial is known (first connect).
+    var canEditLabels: Bool { serial != nil }
 
     func rename(to newName: String) {
         guard let serial else { return }
         names.setName(newName, for: serial)
-        // `names` isn't observed; nudge observers of `serial`.
-        self.serial = serial
+        customName = names.name(for: serial) ?? ""
+    }
+
+    func setIcon(_ symbol: String) {
+        guard let serial else { return }
+        names.setIcon(symbol, for: serial)
+        icon = symbol
+    }
+
+    private func loadLabels() {
+        guard let serial else { return }
+        customName = names.name(for: serial) ?? ""
+        icon = names.icon(for: serial) ?? PlugIcon.defaultSymbol
     }
 
     var isConnected: Bool { link == .connected }
@@ -104,9 +121,28 @@ final class PlugModel: Identifiable {
         return advertisement.available && advertisement.brightness > 0
     }
 
+    /// Best-known signal strength in dBm.
+    var rssi: Int? {
+        if let liveRSSI { return liveRSSI }
+        let r = advertisement.rssi
+        // 127 is CoreBluetooth's "unavailable"; 0 means never measured.
+        return (r == 0 || r >= 127) ? nil : r
+    }
+
     var brightness: Int {
         if let reading { return Int(reading.currentBrightness) }
         return advertisement.brightness
+    }
+
+    /// Power draw for the list, e.g. "42.1 W" (nil until measured).
+    var wattsText: String? {
+        guard isConnected, let power else { return nil }
+        return Self.formatWatts(power.powerMW)
+    }
+
+    static func formatWatts(_ milliwatts: UInt32) -> String {
+        let w = Double(milliwatts) / 1000
+        return w < 10 ? String(format: "%.1f W", w) : String(format: "%.0f W", w)
     }
 
     var statusText: String {
@@ -114,6 +150,7 @@ final class PlugModel: Identifiable {
         case .connected:
             if reading == nil { return "Connected" }
             return isOn ? "On · \(brightness)%" : "Off"
+
         case .connecting(let phase): return phase
         case .lost: return "Reconnecting…"
         case .idle:
@@ -144,6 +181,7 @@ final class PlugModel: Identifiable {
             let serial = try await s.serial()
             self.serial = serial
             names.remember(peripheral: id, serial: serial)
+            loadLabels()
             link = .connected
             failures = 0
             startPolling()
@@ -163,6 +201,7 @@ final class PlugModel: Identifiable {
         session = nil
         reading = nil
         power = nil
+        liveRSSI = nil
         isSyncing = false
         lostAt = .now
         link = .idle
@@ -184,6 +223,7 @@ final class PlugModel: Identifiable {
     }
 
     private func markLost(_ reason: String) {
+        liveRSSI = nil
         pollTask?.cancel()
         pollTask = nil
         reading = nil
@@ -352,9 +392,9 @@ final class PlugModel: Identifiable {
         guard let session, link == .connected else { return }
         do {
             reading = try await session.read()
-            if isFocused {
-                power = try await session.power()
-            }
+            power = try await session.power()
+            // Signal is cheap and not a plug command; failures are ignored.
+            if let r = try? await session.signalStrength() { liveRSSI = r }
         } catch {
             handle(error)
         }

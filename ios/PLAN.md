@@ -146,8 +146,8 @@ All facts verified against the Go implementation and on-device probing; see
 
 ### Phase 2 — SwiftUI app (`ZuliiOS`) ✅
 Built as an always-connected hub (`PlugHub` + one `PlugModel` per plug):
-the app connects to every plug it finds (one dial at a time, the open plug
-first) and keeps the links up while in the foreground, so opening a plug or
+the app connects to every plug it finds (all dialed in parallel — each plug
+has its own session/CBCentralManager) and keeps the links up while in the foreground, so opening a plug or
 changing settings never waits on a connect. Connected plugs stop
 advertising, so the list is a registry, not the scan result. Dropped links
 redial with backoff once the plug advertises again. In the background every
@@ -155,8 +155,9 @@ link is released (plugs keep running their own schedules). Controls are
 optimistic; settings save on the phone and sync in the background. The first
 time a plug is seen, its current schedules/brightness are *adopted* as the
 desired state rather than replaced with defaults.
-Also: rename plugs (by serial), dimmable/appliance mode, firmware/clock/
-signal info, power meter while a plug is open, haptics.
+Also: per-plug name and icon (keyed by serial; pencil rename in the plug
+header), watts in the list, signal shown as bars + a word (live link RSSI
+while connected), dimmable/appliance mode, firmware/clock info, haptics.
 
 Original scope:
 - Screens: scan list → plug detail (on/off toggle, brightness slider, live
