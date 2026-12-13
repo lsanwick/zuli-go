@@ -29,6 +29,9 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
 - **`web/`** — React + Vite + TypeScript + Tailwind 4 + Mantine frontend
   (mobile-first; embedded into `zuliserver` via `go:embed`).
 
+The iPhone app, **Zwitch**, now lives in its own repository:
+[lsanwick/zwitch](https://github.com/lsanwick/zwitch).
+
 ## Build
 
 ```sh

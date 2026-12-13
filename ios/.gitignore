@@ -1,7 +1,0 @@
-# Xcode
-xcuserdata/
-DerivedData/
-*.xcresult
-
-# SwiftPM build artifacts
-.build/
