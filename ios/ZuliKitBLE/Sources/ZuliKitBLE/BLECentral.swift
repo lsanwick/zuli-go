@@ -18,17 +18,25 @@ enum ZuliCharKeys {
     static let serial = ZuliUUID.serial.lowercased()
 }
 
+/// One in-flight operation: its continuation plus a token that identifies
+/// this particular operation. Timeout timers carry the token, so a timer
+/// left over from an *earlier* operation of the same kind can never fail a
+/// later one (it finds a different token in the slot and does nothing).
+private struct Pending<T> {
+    let token: UInt64
+    let cont: CheckedContinuation<T, Error>
+}
+
 /// Async/await wrapper around a single `CBCentralManager`.
 ///
 /// CoreBluetooth delivers callbacks on the manager's queue; this class
 /// converts them into resumptions of checked continuations. Operations are
-/// serialized upstream (one BLE connection at a time), so one pending
-/// continuation per operation kind is enough.
+/// serialized upstream (one BLE connection, one command in flight), so one
+/// pending continuation per operation kind is enough.
 ///
-/// Timeouts are implemented as delayed tasks that atomically *take* the
-/// operation's slot: whoever gets there first (the CB callback or the timer)
-/// resumes the continuation exactly once, so a fired timer after a
-/// successful operation is a harmless no-op.
+/// Every continuation is resumed exactly once: whoever *takes* it out of its
+/// slot first (the CB callback, a token-matched timeout, or a connection
+/// failure) resumes it.
 ///
 /// All CB object references (`CBPeripheral`, `CBCharacteristic`, …) stay
 /// inside this class, keyed by `UUID`/`String`, so nothing non-Sendable
@@ -43,17 +51,22 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var characteristics: [UUID: [String: CBCharacteristic]] = [:]
     private var disconnectTimes: [UUID: Date] = [:]
     private var scanNameFilter: String?
-    private var activeProfilePID: UUID?
-    private var profileAttempts: Int = 0
     private var notificationStreams: [String: AsyncStream<Data>.Continuation] = [:]
+    private var nextToken: UInt64 = 0
+
+    // Profile discovery bookkeeping.
+    private var activeProfilePID: UUID?
+    private var profileAttempts = 0
+    /// Services whose characteristics are still being discovered.
+    private var pendingServiceDiscoveries = 0
 
     // One continuation slot per operation kind.
-    private var readyCont: CheckedContinuation<Void, Error>?
-    private var scanCont: CheckedContinuation<ScannedAdvertisement, Error>?
-    private var connectCont: CheckedContinuation<Void, Error>?
-    private var profileCont: CheckedContinuation<Void, Error>?
-    private var writeCont: CheckedContinuation<Void, Error>?
-    private var readCont: CheckedContinuation<Data, Error>?
+    private var readyOp: Pending<Void>?
+    private var scanOp: Pending<ScannedAdvertisement>?
+    private var connectOp: Pending<Void>?
+    private var profileOp: Pending<Void>?
+    private var writeOp: Pending<Void>?
+    private var readOp: Pending<Data>?
 
     /// Notified (on the CB queue) when a connection we hold drops, for any
     /// reason. The session uses this to notice unexpected disconnects.
@@ -65,6 +78,53 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         lock.lock()
         defer { lock.unlock() }
         return body()
+    }
+
+    // MARK: Continuation slots
+
+    /// Stores `cont` in `slot` and returns its token. A stale occupant (which
+    /// upstream serialization should make impossible) is failed rather than
+    /// leaked.
+    private func install<T>(_ slot: ReferenceWritableKeyPath<BLECentral, Pending<T>?>,
+                            _ cont: CheckedContinuation<T, Error>) -> UInt64 {
+        let (token, stale): (UInt64, CheckedContinuation<T, Error>?) = withLock {
+            nextToken &+= 1
+            let stale = self[keyPath: slot]?.cont
+            self[keyPath: slot] = Pending(token: nextToken, cont: cont)
+            return (nextToken, stale)
+        }
+        stale?.resume(throwing: ZuliBLEError.operationTimeout)
+        return token
+    }
+
+    /// Removes and returns the continuation in `slot`; with `token`, only if
+    /// it still belongs to that operation.
+    private func take<T>(_ slot: ReferenceWritableKeyPath<BLECentral, Pending<T>?>,
+                         token: UInt64? = nil) -> CheckedContinuation<T, Error>? {
+        withLock { takeLocked(slot, token: token) }
+    }
+
+    private func takeLocked<T>(_ slot: ReferenceWritableKeyPath<BLECentral, Pending<T>?>,
+                               token: UInt64? = nil) -> CheckedContinuation<T, Error>? {
+        guard let p = self[keyPath: slot], token == nil || p.token == token else { return nil }
+        self[keyPath: slot] = nil
+        return p.cont
+    }
+
+    /// Fails the operation identified by `token` after `seconds`, unless it
+    /// finished first. `onFire` runs only when the timeout actually fired.
+    private func armTimeout<T>(_ slot: ReferenceWritableKeyPath<BLECentral, Pending<T>?>,
+                               token: UInt64, seconds: TimeInterval,
+                               onFire: (@Sendable () -> Void)? = nil) {
+        let ns = UInt64(max(0, seconds) * 1_000_000_000)
+        // Key paths aren't Sendable; this one is only used under `lock`.
+        nonisolated(unsafe) let slot = slot
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: ns)
+            guard let self, let cont = self.take(slot, token: token) else { return }
+            onFire?()
+            cont.resume(throwing: ZuliBLEError.operationTimeout)
+        }
     }
 
     // MARK: Lifecycle
@@ -86,26 +146,23 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     /// Waits until the adapter is powered on; throws for fatal states.
     func waitForPoweredOn(timeout: TimeInterval = 10) async throws {
         if let fatal = fatalStateError(currentManagerState()) { throw fatal }
-        guard currentManagerState() != .poweredOn else { return }
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            self.withLock {
-                self.readyCont = cont
+        // `.unknown`/`.resetting` are transient; anything else is final for
+        // the purpose of this wait.
+        while currentManagerState() != .poweredOn {
+            let state = currentManagerState()
+            if let fatal = fatalStateError(state) { throw fatal }
+            if state == .poweredOff {
+                throw ZuliBLEError.bluetoothUnavailable("Bluetooth is turned off")
             }
-            self.scheduleTimeout(seconds: timeout) {
-                self.takeReady()
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                let token = self.install(\.readyOp, cont)
+                // The state may have changed between the check and install.
+                if self.currentManagerState() != state, let c = self.take(\.readyOp, token: token) {
+                    c.resume()
+                    return
+                }
+                self.armTimeout(\.readyOp, token: token, seconds: timeout)
             }
-        }
-        if let fatal = fatalStateError(currentManagerState()) { throw fatal }
-        guard currentManagerState() == .poweredOn else {
-            throw ZuliBLEError.bluetoothUnavailable("adapter state: \(describe(currentManagerState()))")
-        }
-    }
-
-    private func takeReady() {
-        withLock {
-            let c = readyCont
-            readyCont = nil
-            c?.resume(throwing: ZuliBLEError.operationTimeout)
         }
     }
 
@@ -120,53 +177,23 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
 
-    private func describe(_ state: CBManagerState) -> String {
-        switch state {
-        case .unknown: "unknown"
-        case .resetting: "resetting"
-        case .unsupported: "unsupported"
-        case .unauthorized: "unauthorized"
-        case .poweredOff: "powered off"
-        case .poweredOn: "powered on"
-        @unknown default: "unknown (\(state.rawValue))"
-        }
-    }
-
-    /// Runs `fire` after `seconds`. Late fires are harmless: the slot has
-    /// already been taken by whoever finished the operation.
-    private func scheduleTimeout(seconds: TimeInterval, _ fire: @escaping @Sendable () -> Void) {
-        let ns = UInt64(seconds * 1_000_000_000)
-        Task {
-            try? await Task.sleep(nanoseconds: ns)
-            fire()
-        }
-    }
-
     // MARK: Scan
 
     /// Scans until one peripheral advertising `name` (exact match on the
     /// advertised local name) is found; stops scanning on the hit.
     func discoverOne(name: String?, timeout: TimeInterval) async throws -> ScannedAdvertisement {
-        do {
-            return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<ScannedAdvertisement, Error>) in
-                self.withLock {
-                    self.scanCont = cont
-                    self.scanNameFilter = name
-                }
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<ScannedAdvertisement, Error>) in
+            let token = self.install(\.scanOp, cont)
+            self.withLock {
+                self.scanNameFilter = name
                 self.manager?.scanForPeripherals(withServices: nil, options: [
                     CBCentralManagerScanOptionAllowDuplicatesKey: true,
                 ])
-                self.scheduleTimeout(seconds: timeout) {
-                    self.withLock {
-                        let c = self.scanCont
-                        self.scanCont = nil
-                        c?.resume(throwing: ZuliBLEError.operationTimeout)
-                    }
-                }
             }
-        } catch {
-            stopScan() // don't leave the radio scanning after a timeout/cancel
-            throw error
+            // Don't leave the radio scanning after a timeout.
+            self.armTimeout(\.scanOp, token: token, seconds: timeout) { [weak self] in
+                self?.stopScan()
+            }
         }
     }
 
@@ -193,20 +220,20 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     // MARK: Connect / profile
 
     func connect(_ pid: UUID, timeout: TimeInterval) async throws {
-        var peripheral: CBPeripheral?
-        withLock { peripheral = peripherals[pid] }
-        guard let peripheral else { throw ZuliBLEError.peripheralNotFound }
+        guard let peripheral = withLock({ peripherals[pid] }) else {
+            throw ZuliBLEError.peripheralNotFound
+        }
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            let token = self.install(\.connectOp, cont)
             self.withLock {
-                self.connectCont = cont
+                // Drop any notion of an earlier drop; this is a new link.
+                self.disconnectTimes[pid] = nil
                 self.manager?.connect(peripheral, options: nil)
             }
-            self.scheduleTimeout(seconds: timeout) {
-                self.withLock {
-                    let c = self.connectCont
-                    self.connectCont = nil
-                    c?.resume(throwing: ZuliBLEError.operationTimeout)
-                }
+            // CoreBluetooth never times out a connect on its own: cancel the
+            // pending attempt so the next one starts clean.
+            self.armTimeout(\.connectOp, token: token, seconds: timeout) { [weak self] in
+                self?.cancelConnection(pid)
             }
         }
     }
@@ -219,40 +246,31 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
 
-    /// Discovers the Zuli service and all of its characteristics for `pid`.
-    /// Like the Go client, we discover the *full* profile (unfiltered) and
-    /// match UUIDs client-side — some firmwares mishandle a filtered
-    /// discoverServices — and retry, because discovery right after connect is
-    /// intermittently flaky.
+    /// Discovers every service and every characteristic of `pid`, like the
+    /// Go client's `DiscoverProfile(true)` + per-service
+    /// `DiscoverCharacteristics(nil, …)`. Characteristics are matched by
+    /// UUID client-side, so the actual service UUID doesn't matter.
+    ///
+    /// Discovery right after connect is intermittently flaky (no services
+    /// returned), so an empty result is retried a couple of times.
     func discoverProfile(_ pid: UUID, timeout: TimeInterval = 10) async throws {
-        withLock {
-            activeProfilePID = pid
-            profileAttempts = 0
+        guard let peripheral = withLock({ peripherals[pid] }) else {
+            throw ZuliBLEError.notConnected
         }
         do {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                let token = self.install(\.profileOp, cont)
                 self.withLock {
-                    self.profileCont = cont
+                    self.activeProfilePID = pid
+                    self.profileAttempts = 0
+                    self.pendingServiceDiscoveries = 0
+                    // CBCharacteristic objects from an earlier link are dead.
+                    self.characteristics[pid] = [:]
                 }
-                var peripheral: CBPeripheral?
-                self.withLock { peripheral = self.peripherals[pid] }
-                if let peripheral {
-                    peripheral.discoverServices(nil)
-                } else {
-                    self.withLock {
-                        let c = self.profileCont
-                        self.profileCont = nil
-                        c?.resume(throwing: ZuliBLEError.notConnected)
-                    }
-                }
-                self.scheduleTimeout(seconds: timeout) {
-                    self.withLock {
-                        let c = self.profileCont
-                        self.profileCont = nil
-                        c?.resume(throwing: ZuliBLEError.operationTimeout)
-                    }
-                }
+                peripheral.discoverServices(nil)
+                self.armTimeout(\.profileOp, token: token, seconds: timeout)
             }
+            withLock { activeProfilePID = nil }
         } catch {
             withLock { activeProfilePID = nil }
             throw error
@@ -264,6 +282,14 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         withLock { characteristics[pid].map { Array($0.keys) } ?? [] }
     }
 
+    /// Whether the characteristic supports notifications/indications.
+    func supportsNotify(_ pid: UUID, characteristicKey: String) -> Bool {
+        withLock {
+            guard let c = characteristics[pid]?[characteristicKey] else { return false }
+            return c.properties.contains(.notify) || c.properties.contains(.indicate)
+        }
+    }
+
     /// Whether the plug dropped a connection for `pid` since the last check.
     func consumeDisconnect(_ pid: UUID) -> Bool {
         withLock { disconnectTimes.removeValue(forKey: pid) != nil }
@@ -271,63 +297,46 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
     // MARK: GATT I/O
 
-    /// Writes a value. `.withoutResponse` returns as soon as the stack accepts
-    /// the write — matching the Go client, which never waits for the write
-    /// response (the plug's answer arrives via the poll-read loop instead).
-    func write(_ pid: UUID, characteristicKey: String, value: Data,
-               type: CBCharacteristicWriteType) async throws {
-        var peripheral: CBPeripheral?
-        var characteristic: CBCharacteristic?
-        withLock {
-            characteristic = characteristics[pid]?[characteristicKey]
-            peripheral = peripherals[pid]
+    /// Writes a value and waits for the write response.
+    ///
+    /// The Zuli characteristics only declare `write` + `read` (no
+    /// write-without-response). CoreBluetooth silently *drops* a
+    /// `.withoutResponse` write to such a characteristic, so we always use
+    /// `.withResponse` when it is supported — which is also what the Go
+    /// client does (`WriteCharacteristic(c, b, noRsp=false)`).
+    func write(_ pid: UUID, characteristicKey: String, value: Data, timeout: TimeInterval = 5) async throws {
+        let (peripheral, characteristic) = withLock {
+            (peripherals[pid], characteristics[pid]?[characteristicKey])
         }
         guard let peripheral, let characteristic else {
             throw ZuliBLEError.characteristicNotFound(characteristicKey)
         }
-        if type == .withoutResponse {
+        guard peripheral.state == .connected else { throw ZuliBLEError.notConnected }
+        let props = characteristic.properties
+        if !props.contains(.write), props.contains(.writeWithoutResponse) {
             peripheral.writeValue(value, for: characteristic, type: .withoutResponse)
             return
         }
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            self.withLock {
-                self.writeCont = cont
-            }
+            let token = self.install(\.writeOp, cont)
             peripheral.writeValue(value, for: characteristic, type: .withResponse)
-            self.scheduleTimeout(seconds: 5) {
-                self.withLock {
-                    let c = self.writeCont
-                    self.writeCont = nil
-                    c?.resume(throwing: ZuliBLEError.operationTimeout)
-                }
-            }
+            self.armTimeout(\.writeOp, token: token, seconds: timeout)
         }
     }
 
     /// Reads a characteristic value.
     func read(_ pid: UUID, characteristicKey: String, timeout: TimeInterval = 5) async throws -> Data {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
-            self.withLock {
-                self.readCont = cont
-            }
-            let peripheral = self.peripherals[pid]
-            let characteristic = self.characteristics[pid]?[characteristicKey]
-            if let peripheral, let characteristic {
-                peripheral.readValue(for: characteristic)
-            } else {
-                self.withLock {
-                    let c = self.readCont
-                    self.readCont = nil
-                    c?.resume(throwing: ZuliBLEError.notConnected)
-                }
-            }
-            self.scheduleTimeout(seconds: timeout) {
-                self.withLock {
-                    let c = self.readCont
-                    self.readCont = nil
-                    c?.resume(throwing: ZuliBLEError.operationTimeout)
-                }
-            }
+        let (peripheral, characteristic) = withLock {
+            (peripherals[pid], characteristics[pid]?[characteristicKey])
+        }
+        guard let peripheral, let characteristic else {
+            throw ZuliBLEError.characteristicNotFound(characteristicKey)
+        }
+        guard peripheral.state == .connected else { throw ZuliBLEError.notConnected }
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
+            let token = self.install(\.readOp, cont)
+            peripheral.readValue(for: characteristic)
+            self.armTimeout(\.readOp, token: token, seconds: timeout)
         }
     }
 
@@ -342,7 +351,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     }
 
     /// Stream of notification values for a characteristic. Values that arrive
-    /// while a poll-read is pending go to the read instead.
+    /// while a read is pending go to the read instead.
     func notificationStream(_ pid: UUID, characteristicKey: String) -> AsyncStream<Data> {
         let key = "\(pid)|\(characteristicKey)"
         return AsyncStream { continuation in
@@ -357,30 +366,44 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
 
-    /// Resumes pending I/O continuations with a connection error.
+    /// Resumes every pending operation with a connection error.
     private func failPending(_ error: Error?) {
         let message = error?.localizedDescription ?? "connection lost"
-        withLock {
-            if let cont = connectCont { connectCont = nil; cont.resume(throwing: ZuliBLEError.connectionFailed(message)) }
-            if let cont = profileCont { profileCont = nil; cont.resume(throwing: ZuliBLEError.discoveryFailed(message)) }
-            if let cont = writeCont { writeCont = nil; cont.resume(throwing: ZuliBLEError.writeFailed(message)) }
-            if let cont = readCont { readCont = nil; cont.resume(throwing: ZuliBLEError.readFailed(message)) }
-            for (_, stream) in notificationStreams { stream.finish() }
+        let (connect, profile, write, read, streams) = withLock {
+            activeProfilePID = nil
+            pendingServiceDiscoveries = 0
+            let streams = Array(notificationStreams.values)
             notificationStreams.removeAll()
+            return (takeLocked(\.connectOp), takeLocked(\.profileOp),
+                    takeLocked(\.writeOp), takeLocked(\.readOp), streams)
         }
+        connect?.resume(throwing: ZuliBLEError.connectionFailed(message))
+        profile?.resume(throwing: ZuliBLEError.discoveryFailed(message))
+        write?.resume(throwing: ZuliBLEError.writeFailed(message))
+        read?.resume(throwing: ZuliBLEError.readFailed(message))
+        for s in streams { s.finish() }
     }
 
-    private static func charKey(_ uuid: CBUUID) -> String { uuid.uuidString.lowercased() }
+    private func failProfile(_ detail: String) {
+        let cont = withLock {
+            activeProfilePID = nil
+            pendingServiceDiscoveries = 0
+            return takeLocked(\.profileOp)
+        }
+        cont?.resume(throwing: ZuliBLEError.discoveryFailed(detail))
+    }
+
+    static func charKey(_ uuid: CBUUID) -> String { uuid.uuidString.lowercased() }
 }
 
 // MARK: - CBCentralManagerDelegate
 
 extension BLECentral {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        withLock {
-            let cont = readyCont
-            readyCont = nil
-            cont?.resume()
+        take(\.readyOp)?.resume()
+        if central.state != .poweredOn {
+            // Links don't survive the adapter going away.
+            failPending(nil)
         }
     }
 
@@ -390,14 +413,8 @@ extension BLECentral {
         let cont: CheckedContinuation<ScannedAdvertisement, Error>? = withLock {
             peripheral.delegate = self
             peripherals[peripheral.identifier] = peripheral
-            let matches: Bool
-            if let wanted = scanNameFilter {
-                matches = localName == wanted
-            } else {
-                matches = true
-            }
-            guard matches, let c = scanCont else { return nil }
-            scanCont = nil
+            let matches = scanNameFilter.map { localName == $0 } ?? true
+            guard matches, let c = takeLocked(\.scanOp) else { return nil }
             manager?.stopScan()
             return c
         }
@@ -413,11 +430,8 @@ extension BLECentral {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        withLock {
-            let cont = connectCont
-            connectCont = nil
-            cont?.resume()
-        }
+        peripheral.delegate = self
+        take(\.connectOp)?.resume()
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -427,9 +441,9 @@ extension BLECentral {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         let handler = withLock {
             disconnectTimes[peripheral.identifier] = Date()
-            failPending(error)
             return onDisconnect
         }
+        failPending(error)
         handler?(peripheral.identifier)
     }
 }
@@ -438,107 +452,81 @@ extension BLECentral {
 
 extension BLECentral {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        var cont: CheckedContinuation<Void, Error>?
-        withLock {
-            guard activeProfilePID != nil else { return }
-            cont = profileCont
-            profileCont = nil
-        }
-        guard let cont else { return }
-        let services = peripheral.services ?? []
-        if error == nil,
-           let service = services.first(where: {
-               Self.charKey($0.uuid) == ZuliUUID.service.lowercased()
-           }) {
-            peripheral.discoverCharacteristics(nil, for: service)
+        guard withLock({ activeProfilePID == peripheral.identifier }) else { return }
+        if let error {
+            failProfile(error.localizedDescription)
             return
         }
-        // Zuli service not (yet) in the list: discovery right after connect
-        // is flaky (the Go client retries too), so retry a couple of times
-        // before giving up.
-        withLock { profileAttempts += 1 }
-        let attempt = withLock { profileAttempts }
-        if error == nil, attempt <= 2 {
-            self.scheduleTimeout(seconds: 0.3) { [weak self] in
+        let services = peripheral.services ?? []
+        if services.isEmpty {
+            // Discovery right after connect is flaky (the Go client retries
+            // too): try again a couple of times before giving up.
+            let attempt = withLock { () -> Int in profileAttempts += 1; return profileAttempts }
+            guard attempt <= 2 else {
+                failProfile("device returned no services")
+                return
+            }
+            let pid = peripheral.identifier
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 guard let self else { return }
-                var p: CBPeripheral?
-                self.withLock {
-                    if self.activeProfilePID != nil { p = self.peripherals[self.activeProfilePID!] }
-                }
+                let p = self.withLock { self.activeProfilePID == pid ? self.peripherals[pid] : nil }
                 p?.discoverServices(nil)
             }
             return
         }
-        let found = services.map { Self.charKey($0.uuid) }.joined(separator: ", ")
-        let detail: String
-        if let error {
-            detail = error.localizedDescription
-        } else if found.isEmpty {
-            detail = "device returned no services"
-        } else {
-            detail = "Zuli service not found on device (saw: \(found))"
+        withLock { pendingServiceDiscoveries = services.count }
+        for service in services {
+            peripheral.discoverCharacteristics(nil, for: service)
         }
-        withLock { activeProfilePID = nil }
-        cont.resume(throwing: ZuliBLEError.discoveryFailed(detail))
     }
 
     func peripheral(_ peripheral: CBPeripheral,
                     didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        var cont: CheckedContinuation<Void, Error>?
-        withLock {
-            guard let pid = activeProfilePID else { return }
-            var map = characteristics[pid] ?? [:]
+        let pid = peripheral.identifier
+        let done: Bool = withLock {
+            guard activeProfilePID == pid, pendingServiceDiscoveries > 0 else { return false }
+            // A failing service is skipped (Go does the same); the session
+            // checks afterwards that the command pipe was found.
             if error == nil {
+                var map = characteristics[pid] ?? [:]
                 for c in service.characteristics ?? [] {
                     map[Self.charKey(c.uuid)] = c
                 }
                 characteristics[pid] = map
             }
-            cont = profileCont
-            profileCont = nil
+            pendingServiceDiscoveries -= 1
+            return pendingServiceDiscoveries == 0
+        }
+        guard done else { return }
+        let cont = withLock {
             activeProfilePID = nil
+            return takeLocked(\.profileOp)
         }
-        if let error {
-            cont?.resume(throwing: ZuliBLEError.discoveryFailed(error.localizedDescription))
-        } else {
-            cont?.resume()
-        }
+        cont?.resume()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        withLock {
-            let cont = writeCont
-            writeCont = nil
-            if let error {
-                cont?.resume(throwing: ZuliBLEError.writeFailed(error.localizedDescription))
-            } else {
-                cont?.resume()
-            }
+        guard let cont = take(\.writeOp) else { return }
+        if let error {
+            cont.resume(throwing: ZuliBLEError.writeFailed(error.localizedDescription))
+        } else {
+            cont.resume()
         }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if let error {
-            withLock {
-                let c = readCont
-                readCont = nil
-                c?.resume(throwing: ZuliBLEError.readFailed(error.localizedDescription))
-            }
+            take(\.readOp)?.resume(throwing: ZuliBLEError.readFailed(error.localizedDescription))
             return
         }
-        guard let value = characteristic.value else { return }
-        var readC: CheckedContinuation<Data, Error>?
-        var stream: AsyncStream<Data>.Continuation?
-        withLock {
-            // A pending poll-read wins; otherwise it's a notification.
-            readC = readCont
-            readCont = nil
-            if readC == nil {
-                let key = Self.charKey(characteristic.uuid)
-                for (pid, map) in characteristics where map[key] != nil {
-                    stream = notificationStreams["\(pid)|\(key)"]
-                }
-            }
+        // An empty value is a valid read result (the command pipe reads
+        // empty until the plug has filled in a response).
+        let value = characteristic.value ?? Data()
+        let key = Self.charKey(characteristic.uuid)
+        let (readC, stream) = withLock { () -> (CheckedContinuation<Data, Error>?, AsyncStream<Data>.Continuation?) in
+            // A pending read wins; otherwise it's a notification.
+            if let c = takeLocked(\.readOp) { return (c, nil) }
+            return (nil, notificationStreams["\(peripheral.identifier)|\(key)"])
         }
         if let readC {
             readC.resume(returning: value)

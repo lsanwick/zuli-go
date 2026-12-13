@@ -9,8 +9,18 @@ import Foundation
 /// GATT identifiers observed on a Zuli Smartplug (serial prefix ZSP10100A…).
 /// Lowercase 8-4-4-4-12 strings; wrap in `CBUUID(string:)` for CoreBluetooth.
 public enum ZuliUUID {
-    /// Primary GATT service UUID.
-    public static let service = "aca2bce0-bb13-4e77-8160-18552daf06e1"
+    /// GATT service that holds the command pipe, state and serial
+    /// characteristics (verified by a full GATT dump:
+    /// `probe_results/20261208-233658-gatt`). A second service,
+    /// `ffffff80-…`, holds one unrelated characteristic.
+    ///
+    /// Note: the older `aca2bce0-…` value (still in the Go `ServiceID`
+    /// constant, which nothing uses) does not exist on the device — looking
+    /// for it is what broke iOS profile discovery. Prefer matching
+    /// characteristics across all services, like the Go client does.
+    public static let service = "ffffff00-bb13-4e77-8160-18552daf06e1"
+    /// 128-bit service UUID the plug lists in its advertisement.
+    public static let advertisedService = "8aca2bce-bb13-4e77-8160-18552daf06e1"
     /// Command characteristic: write a request, then read the response from
     /// the same characteristic.
     public static let commandPipe = "ffffff03-bb13-4e77-8160-18552daf06e1"
@@ -176,6 +186,12 @@ public struct PlugReading: Equatable, Sendable {
     public var currentBrightness: UInt8
     /// Configured brightness (the value a plain ON uses).
     public var configuredBrightness: UInt8
+
+    public init(on: Bool, currentBrightness: UInt8, configuredBrightness: UInt8) {
+        self.on = on
+        self.currentBrightness = currentBrightness
+        self.configuredBrightness = configuredBrightness
+    }
 }
 
 /// Decodes a READ (0x14) response.

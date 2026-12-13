@@ -65,40 +65,45 @@ public actor ZuliPlugSession {
 
         var lastError: Error?
         for attempt in 1...max(1, retries) {
+            // The peripheral this attempt dialed, so a failure can tear down
+            // a half-open link (connected, but discovery failed) before the
+            // next attempt — otherwise the retry would "connect" to a link
+            // CoreBluetooth already considers up.
+            var attempted: UUID?
             do {
                 let suffix = attempt > 1 ? " (attempt \(attempt) of \(retries))" : ""
-                var pid: UUID?
+                let pid: UUID
                 if let target = peripheralID, central.retrieve(target) {
                     pid = target
-                    onPhase?("Connecting…" + suffix)
                 } else {
                     onPhase?("Scanning for the plug…" + suffix)
                     let scanned = try await central.discoverOne(name: zuliAdvertisedName, timeout: scanTimeout)
                     lastAdvertisement = scanned.advert
                     pid = scanned.peripheralID
-                    onPhase?("Connecting…" + suffix)
                 }
-                guard let pid else { throw ZuliBLEError.peripheralNotFound }
+                attempted = pid
+                onPhase?("Connecting…" + suffix)
                 try await central.connect(pid, timeout: connectTimeout)
                 onPhase?("Discovering services…" + suffix)
                 try await central.discoverProfile(pid)
                 guard central.characteristicKeys(pid).contains(ZuliCharKeys.commandPipe) else {
-                    central.cancelConnection(pid)
                     throw ZuliBLEError.commandPipeMissing
                 }
+                _ = central.consumeDisconnect(pid) // a drop from a previous attempt
                 self.peripheralID = pid
                 state = .connected
                 return
             } catch {
                 lastError = error
-                if let pid = self.peripheralID { central.cancelConnection(pid) }
+                if let attempted { central.cancelConnection(attempted) }
                 self.peripheralID = nil
-                state = .idle
+                if error as? ZuliBLEError == .bluetoothUnauthorized { break }
                 if attempt < retries {
                     try? await Task.sleep(for: .seconds(retryDelay))
                 }
             }
         }
+        state = .idle
         throw lastError ?? ZuliBLEError.connectionFailed("unknown error")
     }
 
@@ -159,8 +164,7 @@ public actor ZuliPlugSession {
     }
 
     private func sendCommand(_ pid: UUID, _ req: Data) async throws -> Data {
-        try await central.write(pid, characteristicKey: ZuliCharKeys.commandPipe,
-                                value: req, type: .withoutResponse)
+        try await central.write(pid, characteristicKey: ZuliCharKeys.commandPipe, value: req)
         // The plug processes the command asynchronously and fills the pipe
         // value afterwards, so poll briefly until the response is populated.
         let deadline = ContinuousClock().now + .seconds(2)
@@ -326,11 +330,13 @@ public actor ZuliPlugSession {
     // MARK: State notifications
 
     /// Subscribes to the state characteristic and returns a stream of its
-    /// notification values. The Go client never uses notifications, so treat
-    /// this as best-effort live updates for the UI.
+    /// notification values. The Go client never uses notifications and the
+    /// observed firmware doesn't offer them (this throws), so the app polls.
     public func subscribeStateNotifications() async throws -> AsyncStream<Data> {
         guard state == .connected, let pid = peripheralID else { throw ZuliBLEError.notConnected }
-        guard central.characteristicKeys(pid).contains(ZuliCharKeys.state) else {
+        // Observed firmware declares only read/write on the state
+        // characteristic; don't send a subscribe it would reject.
+        guard central.supportsNotify(pid, characteristicKey: ZuliCharKeys.state) else {
             throw ZuliBLEError.characteristicNotFound(ZuliCharKeys.state)
         }
         central.setNotify(pid, characteristicKey: ZuliCharKeys.state, enable: true)
