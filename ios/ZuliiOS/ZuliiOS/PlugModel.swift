@@ -330,7 +330,9 @@ final class PlugModel: Identifiable {
             resyncRequested = false
             guard let session, link == .connected else { return }
             do {
-                lastSync = try await ZuliSyncer().sync(session, desired: syncTarget)
+                // The plug clock counts whole seconds; anything more than
+                // that is real drift, so fix it.
+                lastSync = try await ZuliSyncer(clockTolerance: 1.5).sync(session, desired: syncTarget)
             } catch {
                 handle(error)
                 return
@@ -342,6 +344,8 @@ final class PlugModel: Identifiable {
     /// schedules in place of the plug's own when it has any.
     var syncTarget: DesiredState {
         var state = savedDesired
+        // Always keep the plug clock on the phone's time (no setting).
+        state.clockSync = true
         if let groupSchedules { state.schedules = groupSchedules.schedules }
         return state
     }
@@ -434,7 +438,6 @@ final class PlugModel: Identifiable {
     // MARK: Desired-state editing (settings screen)
 
     func setConfiguredBrightness(_ value: Int) { desired.brightness = value }
-    func setClockSync(_ value: Bool) { desired.clockSync = value }
     var hasUnsavedChanges: Bool { desired != savedDesired }
 
     /// Schedules grouped as on/off pairs and singles.

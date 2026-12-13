@@ -68,13 +68,8 @@ struct SettingsView: View {
                         value: brightnessBinding, in: 1...100, step: 5)
             } header: {
                 Text("Power")
-            }
-            Section {
-                Toggle("Set plug clock from phone", isOn: clockSyncBinding)
-            } header: {
-                Text("Clock")
             } footer: {
-                Text("The plug forgets the time when it loses power; schedules need a correct clock.")
+                Text("Syncing also sets the plug's clock to the phone's time whenever they differ.")
             }
         }
     }
@@ -82,11 +77,6 @@ struct SettingsView: View {
     private var brightnessBinding: Binding<Int> {
         Binding(get: { plug.desired.brightness },
                 set: { plug.setConfiguredBrightness($0) })
-    }
-
-    private var clockSyncBinding: Binding<Bool> {
-        Binding(get: { plug.desired.clockSync },
-                set: { plug.setClockSync($0) })
     }
 
     @ViewBuilder
