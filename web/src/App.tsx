@@ -3,6 +3,7 @@ import { Loader, Notification, Title, Badge, Switch, Tabs } from '@mantine/core'
 import { api, subscribeSSE, type State } from './api'
 import PlugList from './PlugList'
 import Groups from './Groups'
+import HomeKit from './HomeKit'
 
 export default function App() {
   const [state, setState] = useState<State | null>(null)
@@ -94,6 +95,7 @@ export default function App() {
           <Tabs.List>
             <Tabs.Tab value="devices">All Devices</Tabs.Tab>
             <Tabs.Tab value="groups">Groups</Tabs.Tab>
+            <Tabs.Tab value="homekit">HomeKit</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="devices" pt="md">
@@ -102,6 +104,10 @@ export default function App() {
 
           <Tabs.Panel value="groups" pt="md">
             <Groups groups={state.groups ?? []} plugs={state.plugs} busy={busy} run={run} />
+          </Tabs.Panel>
+
+          <Tabs.Panel value="homekit" pt="md">
+            <HomeKit />
           </Tabs.Panel>
         </Tabs>
       )}

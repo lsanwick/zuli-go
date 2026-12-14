@@ -30,6 +30,7 @@ import (
 	"github.com/brutella/hap/accessory"
 	"github.com/brutella/hap/characteristic"
 	"github.com/mdp/qrterminal/v3"
+	"rsc.io/qr"
 
 	"github.com/lsanwick/zuli-go/internal/hub"
 	"github.com/lsanwick/zuli-go/zuli"
@@ -70,6 +71,7 @@ type homeKit struct {
 	mu    sync.Mutex
 	modes map[string]byte    // last known mode per plug key (persisted)
 	plugs map[string]*hkPlug // accessories of the running server
+	srv   *hap.Server        // running server (nil until first start)
 }
 
 // hkPlug is one bridged accessory and its pending Home-app command.
@@ -88,7 +90,7 @@ type hkPlug struct {
 	busy    bool // a command is pending or in flight; hub state is not applied
 }
 
-func startHomeKit(ctx context.Context, h *hub.Hub, cfg homeKitConfig) error {
+func startHomeKit(ctx context.Context, h *hub.Hub, cfg homeKitConfig) (*homeKit, error) {
 	hk := &homeKit{
 		hub:   h,
 		cfg:   cfg,
@@ -96,14 +98,68 @@ func startHomeKit(ctx context.Context, h *hub.Hub, cfg homeKitConfig) error {
 		modes: map[string]byte{},
 	}
 	if err := os.MkdirAll(filepath.Join(hk.dir, "hap"), 0o700); err != nil {
-		return err
+		return nil, err
 	}
 	if err := hk.loadSetup(); err != nil {
-		return err
+		return nil, err
 	}
 	hk.loadModes()
 	go hk.run(ctx)
-	return nil
+	return hk, nil
+}
+
+// hkStatus is the GET /api/homekit document.
+type hkStatus struct {
+	Enabled     bool   `json:"enabled"`
+	Name        string `json:"name,omitempty"`
+	Paired      bool   `json:"paired"`
+	SetupCode   string `json:"setup_code,omitempty"` // "123-45-678"
+	SetupURI    string `json:"setup_uri,omitempty"`  // X-HM:// payload of the QR code
+	Accessories int    `json:"accessories"`          // bridged plugs
+}
+
+// status reports the bridge for the web UI; a nil bridge is disabled.
+func (hk *homeKit) status() hkStatus {
+	if hk == nil {
+		return hkStatus{}
+	}
+	hk.mu.Lock()
+	srv, n := hk.srv, len(hk.plugs)
+	hk.mu.Unlock()
+	return hkStatus{
+		Enabled:     true,
+		Name:        hk.cfg.name,
+		Paired:      srv != nil && srv.IsPaired(),
+		SetupCode:   fmtPin(hk.setup.Pin),
+		SetupURI:    hk.setupURI(),
+		Accessories: n,
+	}
+}
+
+func (hk *homeKit) setupURI() string {
+	return setupURI(hk.setup.Pin, hkCategoryBridge, hk.setup.SetupID)
+}
+
+// qrSVG renders text as a QR code in SVG (4-module quiet zone).
+func qrSVG(text string) ([]byte, error) {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return nil, err
+	}
+	const quiet = 4
+	n := code.Size + 2*quiet
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">`, n, n)
+	fmt.Fprintf(&b, `<rect width="%d" height="%d" fill="#fff"/><path fill="#000" d="`, n, n)
+	for y := 0; y < code.Size; y++ {
+		for x := 0; x < code.Size; x++ {
+			if code.Black(x, y) {
+				fmt.Fprintf(&b, "M%d %dh1v1h-1z", x+quiet, y+quiet)
+			}
+		}
+	}
+	b.WriteString(`"/></svg>`)
+	return []byte(b.String()), nil
 }
 
 // --- setup code / setup URI ------------------------------------------------
@@ -205,7 +261,7 @@ func setupURI(pin string, category int, setupID string) string {
 func fmtPin(pin string) string { return pin[:3] + "-" + pin[3:5] + "-" + pin[5:] }
 
 func (hk *homeKit) printSetup(paired bool) {
-	uri := setupURI(hk.setup.Pin, hkCategoryBridge, hk.setup.SetupID)
+	uri := hk.setupURI()
 	fmt.Printf("zuliserver: HomeKit bridge %q, setup code %s (%s)\n", hk.cfg.name, fmtPin(hk.setup.Pin), uri)
 	if paired {
 		fmt.Println("zuliserver: HomeKit bridge is already paired; to pair again, remove it from the Home app first")
@@ -554,7 +610,7 @@ func (hk *homeKit) newServer(ctx context.Context, store hap.Store, specs []hkSpe
 	srv.Pin = hk.setup.Pin
 	srv.SetupId = hk.setup.SetupID
 	hk.mu.Lock()
-	hk.plugs = plugs
+	hk.plugs, hk.srv = plugs, srv
 	hk.mu.Unlock()
 	return srv, nil
 }

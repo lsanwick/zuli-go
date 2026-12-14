@@ -72,6 +72,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/State"
 
+  /api/homekit:
+    get:
+      summary: HomeKit bridge status
+      description: |
+        Status and pairing details of the Apple HomeKit bridge. When the
+        server runs without `-homekit`, `enabled` is false and the other
+        fields are empty.
+      operationId: getHomeKit
+      responses:
+        "200":
+          description: Bridge status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeKitStatus"
+
+  /api/homekit/qr.svg:
+    get:
+      summary: HomeKit setup QR code
+      description: The bridge's setup URI (`setup_uri`) as a QR code, for the Home app's Add Accessory scanner.
+      operationId: getHomeKitQR
+      responses:
+        "200":
+          description: QR code
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/Error"
+
   /api/plugs/{key}/connect:
     post:
       summary: Connect to a plug
@@ -555,6 +586,31 @@ components:
             $ref: "#/components/schemas/Error"
 
   schemas:
+    HomeKitStatus:
+      type: object
+      required: [enabled, paired, accessories]
+      properties:
+        enabled:
+          type: boolean
+          description: The server runs with `-homekit`.
+        name:
+          type: string
+          description: Bridge name shown in the Home app.
+        paired:
+          type: boolean
+          description: At least one Home app controller is paired.
+        setup_code:
+          type: string
+          example: 123-45-678
+          description: Setup code to enter in the Home app.
+        setup_uri:
+          type: string
+          example: X-HM://0024B8500QTC5
+          description: Payload of the setup QR code.
+        accessories:
+          type: integer
+          description: Number of plugs published through the bridge.
+
     Error:
       type: object
       properties:
@@ -642,7 +698,7 @@ components:
 
     Snapshot:
       type: object
-      description: Hub-level live view: one entry per connected plug.
+      description: "Hub-level live view: one entry per connected plug."
       properties:
         connected:
           type: boolean

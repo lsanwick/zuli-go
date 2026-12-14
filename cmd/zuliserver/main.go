@@ -63,8 +63,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	h.Run(ctx)
+	srv := &server{hub: h}
 	if *homekit {
-		err := startHomeKit(ctx, h, homeKitConfig{
+		var err error
+		srv.hk, err = startHomeKit(ctx, h, homeKitConfig{
 			stateDir: stateDir,
 			addr:     *homekitAddr,
 			pin:      *homekitPin,
@@ -75,7 +77,6 @@ func main() {
 		}
 	}
 
-	srv := &server{hub: h}
 	mux := http.NewServeMux()
 	srv.routes(mux)
 
@@ -97,7 +98,10 @@ func main() {
 	}
 }
 
-type server struct{ hub *hub.Hub }
+type server struct {
+	hub *hub.Hub
+	hk  *homeKit // nil unless -homekit
+}
 
 func (s *server) routes(mux *http.ServeMux) {
 	// API
@@ -116,6 +120,8 @@ func (s *server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/plugs/{key}/name", s.wrap(s.handleRename))
 	mux.HandleFunc("PUT /api/plugs/{key}/group", s.wrap(s.handleSetPlugGroup))
 	mux.HandleFunc("PUT /api/auto", s.wrap(s.handleSetAuto))
+	mux.HandleFunc("GET /api/homekit", s.handleHomeKit)
+	mux.HandleFunc("GET /api/homekit/qr.svg", s.wrap(s.handleHomeKitQR))
 	mux.HandleFunc("GET /api/groups", s.wrap(s.handleListGroups))
 	mux.HandleFunc("POST /api/groups", s.wrap(s.handleCreateGroup))
 	mux.HandleFunc("DELETE /api/groups/{name}", s.wrap(s.handleDeleteGroup))
@@ -202,6 +208,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func (s *server) handleState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.hub.State())
+}
+
+func (s *server) handleHomeKit(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.hk.status())
+}
+
+func (s *server) handleHomeKitQR(w http.ResponseWriter, r *http.Request) error {
+	if s.hk == nil {
+		return &apiErr{status: http.StatusNotFound, msg: "HomeKit bridge is not enabled (start zuliserver with -homekit)"}
+	}
+	svg, err := qrSVG(s.hk.setupURI())
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "no-store")
+	_, err = w.Write(svg)
+	return err
 }
 
 func (s *server) handleEvents(w http.ResponseWriter, r *http.Request) {

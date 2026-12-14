@@ -71,3 +71,21 @@ func TestSignature(t *testing.T) {
 		t.Error("mode change should change the signature")
 	}
 }
+
+func TestQRSVG(t *testing.T) {
+	svg, err := qrSVG(setupURI("03145154", hkCategoryBridge, "1QJ8"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(svg)
+	if !strings.HasPrefix(s, "<svg") || !strings.HasSuffix(s, "</svg>") || !strings.Contains(s, "h1v1h-1z") {
+		t.Fatalf("unexpected svg: %.80s", s)
+	}
+}
+
+func TestStatusDisabled(t *testing.T) {
+	var hk *homeKit
+	if st := hk.status(); st.Enabled || st.SetupCode != "" {
+		t.Fatalf("disabled status = %+v", st)
+	}
+}

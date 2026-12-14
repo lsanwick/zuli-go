@@ -86,6 +86,20 @@ export interface State {
   groups: Group[]
 }
 
+/** Apple HomeKit bridge status (GET /api/homekit). */
+export interface HomeKitStatus {
+  /** The server runs with -homekit. */
+  enabled: boolean
+  name?: string
+  paired: boolean
+  /** "123-45-678" */
+  setup_code?: string
+  /** X-HM:// payload of the setup QR code */
+  setup_uri?: string
+  /** Plugs published through the bridge. */
+  accessories: number
+}
+
 export type ScheduleAction = 'on' | 'off'
 
 export interface Schedule {
@@ -147,6 +161,7 @@ export const api = {
       state,
     ),
   sync: (key: string) => request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/sync`),
+  getHomeKit: () => request<HomeKitStatus>('GET', '/api/homekit'),
   setAuto: (enabled: boolean) => request<State>('PUT', '/api/auto', { enabled }),
   rename: (key: string, name: string) =>
     request<State>('PUT', `/api/plugs/${encodeURIComponent(key)}/name`, { name }),
