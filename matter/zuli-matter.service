@@ -1,0 +1,24 @@
+# Example systemd unit for the Matter bridge. Install with:
+#   sudo cp zuli-matter.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now zuli-matter
+# Change User and the paths to match your install. Pairing state lives in
+# ~/.zuli-matter of that user (or ZULI_MATTER_STORAGE); keep it to stay
+# commissioned across restarts and upgrades.
+[Unit]
+Description=Matter bridge for zuliserver (Google Home and other Matter controllers)
+After=network-online.target zuliserver.service
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/zuli-matter
+Environment=ZULI_URL=http://127.0.0.1:8737
+# Must match the Matter integration in the Google Home Developer Console.
+Environment=ZULI_MATTER_VID=0xFFF1
+Environment=ZULI_MATTER_PID=0x8000
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

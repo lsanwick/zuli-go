@@ -1,0 +1,24 @@
+{
+  "name": "zuli-matter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Matter bridge for zuliserver: exposes Zuli plugs to Google Home and other Matter controllers",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@matter/main": "^0.18.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

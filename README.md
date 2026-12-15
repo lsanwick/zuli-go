@@ -20,6 +20,9 @@ Bluetooth Low Energy, plus an HTTP server with a web UI.
   plugs to Apple Home as a HomeKit bridge; see
   [`docs/home-assistant.md`](docs/home-assistant.md) for Apple Home and
   Home Assistant setup.
+- **`matter/`** — Matter bridge sidecar (Node.js, matter.js) that exposes
+  the plugs to Google Home and other Matter controllers through
+  `zuliserver`'s REST API; see [`docs/google-home.md`](docs/google-home.md).
 - **`cmd/zulictl`** — CLI for connect/disconnect, power, schedules, sync.
 - **`cmd/zuliscan`** — advertising scanner / debug helper.
 - **`cmd/zulitui`** — terminal UI for hands-on control.

@@ -13,6 +13,7 @@ There are three ways in:
 | HomeKit bridge (`-homekit`) | Apple Home, Siri, Home automations. |
 | Home Assistant HomeKit Controller | Home Assistant, no YAML, local push updates. |
 | REST API + SSE | Home Assistant YAML, scripts, anything else. |
+| Matter bridge (`matter/`) | Google Home, Alexa, SmartThings, Home Assistant's Matter integration. See [google-home.md](google-home.md). |
 
 ## HomeKit bridge
 

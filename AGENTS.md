@@ -17,6 +17,9 @@
   `zuliscan`, `zulitui`, `advdebug`) under `cmd/`.
 - `probe/` — Python/bleak scripts used to reverse-engineer the protocol
   (see `probe/README.md`); protocol reference lives in the repo wiki.
+- `matter/` — Matter bridge sidecar (Node/TypeScript, matter.js) for Google
+  Home; talks only to zuliserver's REST API, never BLE. Commands run from
+  `matter/`: `npm run build`, `npm test` (vitest). Docs: `docs/google-home.md`.
 - `web/` — React + Vite + TypeScript + Tailwind 4 + Mantine frontend.
   Commands run from `web/`: `pnpm lint` (oxlint), `pnpm test` (vitest),
   `pnpm build:go` (builds UI into `cmd/zuliserver/webui/`; built assets are
