@@ -13,7 +13,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints";
-import { QrCode } from "@matter/main/types";
 import { Bridge } from "./bridge.js";
 import { label, validPasscode } from "./mapping.js";
 import { ZuliClient } from "./zuli.js";
@@ -83,6 +82,8 @@ function loadModes(): Record<string, number> {
 async function main() {
     mkdirSync(storageDir, { recursive: true, mode: 0o700 });
     Environment.default.vars.set("storage.path", join(storageDir, "matter"));
+    // matter.js logs at debug by default; MATTER_LOG_LEVEL=debug restores it.
+    if (!env.MATTER_LOG_LEVEL) Environment.default.vars.set("log.level", "info");
     const setup = loadSetup();
     const modes = loadModes();
     const saveModes = () =>
@@ -139,8 +140,8 @@ async function main() {
         const n = Object.keys(server.state.commissioning.fabrics).length;
         console.log(`zuli-matter: commissioned to ${n} fabric(s); to add another controller, share it from one that has it`);
     } else {
-        console.log("zuli-matter: not commissioned yet; scan this code in Google Home (or any Matter controller):");
-        console.log(QrCode.get(qrPairingCode));
+        // matter.js prints the QR code itself just above.
+        console.log("zuli-matter: not commissioned yet; add it in Google Home (or any Matter controller) with the code above");
     }
     server.lifecycle.commissioned.on(() => console.log("zuli-matter: commissioned"));
     server.events.commissioning.fabricsChanged.on((index, action) =>
