@@ -8,8 +8,11 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -199,6 +202,9 @@ type Hub struct {
 	adv   map[string]bool
 	// scanning is true while a background scan window runs (guarded by mu).
 	scanning bool
+	// scanErr is the last background scan error ("" after a good scan),
+	// guarded by mu; logged once per distinct message.
+	scanErr string
 
 	// Auto-mode supervisor state (guarded by mu).
 	autoEnabled bool
@@ -974,6 +980,7 @@ func (h *Hub) scanner(ctx context.Context) {
 				}
 			}
 		}
+		h.noteScanResult(ctx, err)
 		h.broadcast()
 
 		select {
@@ -981,6 +988,38 @@ func (h *Hub) scanner(ctx context.Context) {
 			return
 		case <-time.After(scanGap):
 		}
+	}
+}
+
+// noteScanResult surfaces background scan failures: it logs each distinct
+// error once and shows it as the auto note, so a dead adapter (e.g. a
+// binary that lost its capabilities) is visible instead of silently
+// finding nothing. A good scan clears it.
+func (h *Hub) noteScanResult(ctx context.Context, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	msg := ""
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		msg = "Bluetooth unavailable: " + err.Error()
+		if strings.Contains(err.Error(), "not permitted") {
+			msg += " (zuliserver needs CAP_NET_RAW and CAP_NET_ADMIN)"
+		}
+	}
+	h.mu.Lock()
+	prev := h.scanErr
+	h.scanErr = msg
+	if msg != "" {
+		h.autoNote = msg
+	} else if prev != "" && h.autoNote == prev {
+		h.autoNote = ""
+	}
+	h.mu.Unlock()
+	switch {
+	case msg != "" && msg != prev:
+		log.Printf("zuli-hub: scan failed: %v", err)
+	case msg == "" && prev != "":
+		log.Printf("zuli-hub: scanning works again")
 	}
 }
 

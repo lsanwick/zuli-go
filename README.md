@@ -80,7 +80,17 @@ Notes learned the hard way:
   adapter. Never run zulictl/zuliserver/zuliscan concurrently, and stop
   bluetoothd or the socket init fails with `EBUSY`.
 - `scp`ing over an existing binary drops its file caps (new inode) — always
-  re-run `setcap` after every copy.
+  re-run `setcap` after every copy. When zuliserver runs under systemd, grant
+  the caps in the unit instead, so a new binary can never come up without
+  them (zuliserver then logs and shows `Bluetooth unavailable: …` rather
+  than silently finding no plugs):
+
+  ```ini
+  # /etc/systemd/system/zuliserver.service.d/caps.conf
+  [Service]
+  AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+  CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+  ```
 - `getcap` is not installed on Raspberry Pi OS by default; verify caps with
   `python3 -c "import os; print(os.getxattr('zuliserver','security.capability').hex())"`.
 - Kill a running server before copying its binary over, or `scp` fails.
