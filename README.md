@@ -3,6 +3,30 @@
 Go library and tools for controlling [Zuli](https://zuli.com) smart plugs over
 Bluetooth Low Energy, plus an HTTP server with a web UI.
 
+## Install on a Raspberry Pi
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lsanwick/zuli-go/main/install.sh | bash
+```
+
+The installer asks a few questions, shows what it will download, and then
+sets everything up: the server and web app, starting at boot, the Bluetooth
+radio, and Apple Home or Google Home if you want them. It works on
+Raspberry Pi OS and other Debian-based systems with systemd (64-bit, or
+32-bit on a Pi 2 or newer; older Pis need a prebuilt release).
+
+- **Update or change your choices:** run it again. Plugs, schedules,
+  pairings and server flags are kept. It also takes over a
+  `zuliserver.service` that you set up by hand.
+- **Without questions:** add `-s -- --yes` after `bash`. `-s -- --help`
+  lists all options.
+- **Uninstall:** add `-s -- --uninstall`. Your plugs, schedules and pairings
+  are kept.
+
+It uses a prebuilt [release](https://github.com/lsanwick/zuli-go/releases)
+if there is one, and otherwise builds Zuli on the Pi, which is slower.
+Pushing a `v*` tag publishes a release (`.github/workflows/release.yml`).
+
 ## What's here
 
 - **`zuli/` package** — BLE discovery, connection, and control
@@ -52,7 +76,9 @@ go build ./cmd/...
 ./zuliserver                 # http://localhost:8737
 ```
 
-### Running on a Raspberry Pi (Linux raw-HCI backend)
+### Raspberry Pi by hand (Linux raw-HCI backend)
+
+The [installer](#install-on-a-raspberry-pi) does all of this for you.
 
 Cross-compile on the dev machine (the Pi 3 is a 64-bit kernel, so use arm64):
 

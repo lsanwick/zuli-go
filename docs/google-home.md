@@ -68,6 +68,10 @@ the plugs.
 
 ## 2. Run the bridge
 
+The [installer](../README.md#install-on-a-raspberry-pi) can set the bridge
+up for you: choose **Google Home**. It shows the pairing code at the end, so
+you can go straight to step 3. To do it by hand instead:
+
 On the Pi (see [`matter/README.md`](../matter/README.md) for building):
 
 ```bash

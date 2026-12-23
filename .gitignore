@@ -12,3 +12,6 @@ cmd/zuliserver/webui/*
 
 # Local clone of the GitHub wiki (published at github.com/lsanwick/zuli-go/wiki)
 /.wiki/
+
+# Release files (scripts/build-release.sh)
+/dist/

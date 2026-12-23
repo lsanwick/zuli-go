@@ -27,6 +27,12 @@
 - Server dev loop: `pnpm build:go` in `web/`, then `go build -o /tmp/zuliserver
   ./cmd/zuliserver` from the repo root, restart the binary (default port
   8737).
+- `install.sh` — the `curl | bash` installer for the Pi. It installs whatever
+  is on `main` (or the latest release), so changes are live once pushed. It
+  relies on `/api/state` (`plugs`, `auto_note`), `/api/homekit`
+  (`setup_code`, `paired`) and the pairing lines and QR codes that
+  `zuliserver` and `zuli-matter` print; keep them in sync.
+  `scripts/build-release.sh` builds the release files it downloads.
 - API contract lives in `api/openapi.yaml`; keep it in sync with
   `cmd/zuliserver` handlers.
 
