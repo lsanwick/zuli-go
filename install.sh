@@ -379,8 +379,11 @@ detect_system() {
   fi
 }
 
-# unit_get FILE KEY: last value of KEY, with continuation lines joined.
-unit_get() { sed -e ':a' -e '/\\$/N' -e 's/\\\n/ /' -e 'ta' "$1" 2>/dev/null | sed -n "s/^$2=//p" | tail -n 1; }
+# unit_get UNIT KEY: last value of KEY in the unit file and its drop-ins, with
+# continuation lines joined.
+unit_get() {
+  { awk 1 "$1" "$1".d/*.conf 2>/dev/null || true; } | sed -e ':a' -e '/\\$/N' -e 's/\\\n/ /' -e 'ta' | sed -n "s/^$2=//p" | tail -n 1
+}
 is_ours() { grep -q "$MARK" "$1" 2>/dev/null; }
 
 # Read the current install, whether ours or set up by hand, so an upgrade
@@ -396,8 +399,8 @@ detect_existing() {
     cmd=$(unit_get "$SERVER_UNIT" ExecStart | sed 's/^[-@:+!]*//')
     case "${cmd%% *}" in
       */zuliserver) case "$cmd" in *" "*) SERVER_ARGS=${cmd#* } ;; esac ;;
-      *) die "The existing $SERVER_UNIT starts zuliserver in a way this installer can't carry over:" \
-          "$cmd" "Move that file away and run the installer again." ;;
+      *) die "The existing zuliserver service starts it in a way this installer can't carry over:" \
+          "$cmd" "Move $SERVER_UNIT (and $SERVER_UNIT.d) away and run the installer again." ;;
     esac
     SERVER_ENV=$(grep '^Environment=' "$SERVER_UNIT" || true)
     systemctl is-enabled --quiet zuliserver 2>/dev/null || WAS_ENABLED=0
@@ -467,7 +470,7 @@ detect_version() {
 # ── Questions ────────────────────────────────────────────────────────────────
 
 port_owner_is_zuli() { systemctl is-active --quiet zuliserver 2>/dev/null || pgrep -x zuliserver >/dev/null 2>&1; }
-port_busy() { command -v ss >/dev/null && ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
+port_busy() { command -v ss >/dev/null && [ -n "$(ss -Hltn "sport = :$1" 2>/dev/null)" ]; }
 
 valid_port() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
@@ -821,6 +824,29 @@ put_unit() { # NAME
   as_root install -m 0644 -o root -g root "$WORK/$1" "$dest"
 }
 
+# take_over_dropins NAME KEY...: remove the KEY= lines from the unit's drop-ins,
+# which would override the new unit. Their values are already in it. Changed
+# files keep a copy; the other settings stay.
+take_over_dropins() {
+  local dir="$UNIT_DIR/$1.d" f keys
+  shift
+  keys=$(IFS='|'; echo "$*")
+  for f in "$dir"/*.conf; do
+    grep -qE "^($keys)=" "$f" 2>/dev/null || continue
+    as_root cp -p "$f" "$f.before-zuli-installer"
+    awk -v re="^($keys)=" '
+      skip { skip = /\\$/; next }
+      $0 ~ re { skip = /\\$/; next }
+      { print }' "$f" >"$WORK/dropin"
+    if grep -qvE '^[[:space:]]*([#;[].*)?$' "$WORK/dropin"; then
+      as_root install -m 0644 -o root -g root "$WORK/dropin" "$f"
+    else
+      as_root rm -f "$f"
+    fi
+    echo "took over the start command in $f; kept a copy"
+  done
+}
+
 do_install() {
   write_units # first, so that a problem here leaves the running services alone
   as_root systemctl stop zuli-matter.service 2>/dev/null || true
@@ -854,8 +880,10 @@ do_install() {
   if [ "$MATTER" = 1 ] && [ "$GET_NODE" = 1 ]; then put_dir "$WORK/node" "$PREFIX/node"; fi
 
   put_unit zuliserver.service
+  take_over_dropins zuliserver.service ExecStart User
   if [ "$MATTER" = 1 ]; then
     put_unit zuli-matter.service
+    take_over_dropins zuli-matter.service ExecStart WorkingDirectory User
   elif [ "$HAVE_MATTER" = 1 ]; then
     as_root systemctl disable zuli-matter.service || true
     is_ours "$MATTER_UNIT" || as_root cp -p "$MATTER_UNIT" "$MATTER_UNIT.before-zuli-installer"
@@ -927,9 +955,11 @@ install_all() {
   if [ "$AUTOSTART" = 1 ]; then step "Starting Zuli, now and at every boot" start_services
   else step "Starting Zuli" start_services; fi
   step "Checking that it answers" wait_for_server
-  if ! systemctl show zuliserver -p ExecStart --value | grep -q "$PREFIX/bin/zuliserver"; then
-    warn "A drop-in in $SERVER_UNIT.d overrides the start command, so the new version is not in use."
-  fi
+  case "$(systemctl show zuliserver -p ExecStart --value)" in
+    *"$PREFIX/bin/zuliserver"*) ;;
+    *) warn "Something still overrides zuliserver's start command, so the new version is not in use."
+      note "To see what: systemctl cat zuliserver" ;;
+  esac
   step "Looking for plugs nearby" find_plugs
 }
 
@@ -1071,7 +1101,7 @@ do_uninstall() {
 
 uninstall() {
   is_ours "$SERVER_UNIT" || [ -d "$PREFIX" ] || die "Zuli was not installed by this installer, so there is nothing to remove."
-  local user home bt="" b
+  local user home bt="" b f
   user=$(unit_get "$SERVER_UNIT" User)
   home=$(getent passwd "${user:-$(id -un)}" | cut -d: -f6)
   [ -e "$PREFIX/.bluetooth-disabled" ] && bt="The system Bluetooth service is turned back on."
@@ -1086,8 +1116,9 @@ uninstall() {
   note "  $home/.config/zuli-go"
   note "  $home/.zuli-matter"
   for b in zuliserver zuli-matter; do
-    b="$UNIT_DIR/$b.service.before-zuli-installer"
-    [ -f "$b" ] && note "Your original service file is still at $b"
+    for f in "$UNIT_DIR/$b.service.before-zuli-installer" "$UNIT_DIR/$b.service.d"/*.before-zuli-installer; do
+      [ -f "$f" ] && note "Your original service file is still at $f"
+    done
   done
   echo
 }
