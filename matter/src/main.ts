@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints";
 import { Bridge } from "./bridge.js";
+import { clearStaleLock } from "./lock.js";
 import { label, validPasscode } from "./mapping.js";
 import { formatManualCode, serveStatus } from "./status.js";
 import { ZuliClient } from "./zuli.js";
@@ -105,8 +106,11 @@ async function main() {
         }
     }
 
+    const nodeId = "zuli-bridge";
+    const stale = clearStaleLock(join(storageDir, "matter", nodeId));
+    if (stale) console.log(`zuli-matter: cleared a storage lock left by an unclean shutdown (pid ${stale})`);
     const server = await ServerNode.create({
-        id: "zuli-bridge",
+        id: nodeId,
         network: { port },
         commissioning: { passcode: setup.passcode, discriminator: setup.discriminator },
         productDescription: { name, deviceType: AggregatorEndpoint.deviceType },
