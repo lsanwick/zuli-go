@@ -88,6 +88,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/HomeKitStatus"
 
+  /api/matter:
+    get:
+      summary: Matter bridge status
+      description: |
+        Status and pairing details of the Matter bridge (`matter/`, a
+        separate process), read from its loopback status endpoint
+        (`-matter-status`). When the bridge does not answer, `enabled` is
+        false and `error` says why.
+      operationId: getMatter
+      responses:
+        "200":
+          description: Bridge status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatterStatus"
+
+  /api/matter/qr.svg:
+    get:
+      summary: Matter setup QR code
+      description: The bridge's QR payload (`qr_payload`) as a QR code, for Google Home or any Matter controller.
+      operationId: getMatterQR
+      responses:
+        "200":
+          description: QR code
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/Error"
+
   /api/homekit/qr.svg:
     get:
       summary: HomeKit setup QR code
@@ -610,6 +642,42 @@ components:
         accessories:
           type: integer
           description: Number of plugs published through the bridge.
+
+    MatterStatus:
+      type: object
+      required: [enabled, commissioned, fabrics, plugs]
+      properties:
+        enabled:
+          type: boolean
+          description: The Matter bridge answered.
+        name:
+          type: string
+        commissioned:
+          type: boolean
+          description: At least one Matter controller has added the bridge.
+        fabrics:
+          type: integer
+          description: Number of controllers (fabrics) the bridge is commissioned to.
+        manual_code:
+          type: string
+          example: 1372-771-7515
+          description: Manual pairing code.
+        qr_payload:
+          type: string
+          example: MT:Y.K904QI14Y6-451N00
+          description: Payload of the setup QR code.
+        plugs:
+          type: integer
+          description: Plugs published through the bridge.
+        vendor_id:
+          type: integer
+          example: 65521
+        product_id:
+          type: integer
+          example: 32768
+        error:
+          type: string
+          description: Why the bridge is unavailable (when `enabled` is false).
 
     Error:
       type: object

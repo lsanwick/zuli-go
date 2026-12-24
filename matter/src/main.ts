@@ -15,6 +15,7 @@ import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints";
 import { Bridge } from "./bridge.js";
 import { label, validPasscode } from "./mapping.js";
+import { formatManualCode, serveStatus } from "./status.js";
 import { ZuliClient } from "./zuli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
@@ -28,6 +29,8 @@ const name = env.ZULI_MATTER_NAME ?? "Zuli Bridge";
 // and PID in the Google Home Developer Console.
 const vendorId = Number(env.ZULI_MATTER_VID ?? 0xfff1);
 const productId = Number(env.ZULI_MATTER_PID ?? 0x8000);
+// Loopback status endpoint read by zuliserver for the web app; "off" disables.
+const statusAddr = env.ZULI_MATTER_STATUS ?? "127.0.0.1:5542";
 
 /** Persisted identity and setup code (kept next to the Matter storage). */
 interface Setup {
@@ -142,6 +145,21 @@ async function main() {
     } else {
         // matter.js prints the QR code itself just above.
         console.log("zuli-matter: not commissioned yet; add it in Google Home (or any Matter controller) with the code above");
+    }
+    if (statusAddr !== "off") {
+        serveStatus(statusAddr, () => {
+            const c = server.state.commissioning;
+            return {
+                name,
+                commissioned: c.commissioned,
+                fabrics: Object.keys(c.fabrics).length,
+                manual_code: formatManualCode(c.pairingCodes.manualPairingCode),
+                qr_payload: c.pairingCodes.qrPairingCode,
+                plugs: bridge.plugs.size,
+                vendor_id: vendorId,
+                product_id: productId,
+            };
+        });
     }
     server.lifecycle.commissioned.on(() => console.log("zuli-matter: commissioned"));
     server.events.commissioning.fabricsChanged.on((index, action) =>

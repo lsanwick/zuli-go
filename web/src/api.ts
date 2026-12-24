@@ -100,6 +100,25 @@ export interface HomeKitStatus {
   accessories: number
 }
 
+/** Matter bridge status (GET /api/matter), for Google Home pairing. */
+export interface MatterStatus {
+  /** The bridge process answered. */
+  enabled: boolean
+  name?: string
+  commissioned: boolean
+  /** Controllers the bridge is commissioned to. */
+  fabrics: number
+  /** "1234-567-8901" */
+  manual_code?: string
+  /** MT: payload of the setup QR code */
+  qr_payload?: string
+  plugs: number
+  vendor_id?: number
+  product_id?: number
+  /** Why the bridge is unavailable. */
+  error?: string
+}
+
 export type ScheduleAction = 'on' | 'off'
 
 export interface Schedule {
@@ -162,6 +181,7 @@ export const api = {
     ),
   sync: (key: string) => request<State>('POST', `/api/plugs/${encodeURIComponent(key)}/sync`),
   getHomeKit: () => request<HomeKitStatus>('GET', '/api/homekit'),
+  getMatter: () => request<MatterStatus>('GET', '/api/matter'),
   setAuto: (enabled: boolean) => request<State>('PUT', '/api/auto', { enabled }),
   rename: (key: string, name: string) =>
     request<State>('PUT', `/api/plugs/${encodeURIComponent(key)}/name`, { name }),

@@ -22,8 +22,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/lsanwick/zuli-go/zuli"
 	"github.com/lsanwick/zuli-go/internal/hub"
+	"github.com/lsanwick/zuli-go/zuli"
 )
 
 //go:embed all:webui
@@ -37,6 +37,7 @@ func main() {
 	homekitAddr := flag.String("homekit-addr", ":51826", "HomeKit (HAP) listen address")
 	homekitPin := flag.String("homekit-pin", "", "HomeKit setup code, 8 digits (default: random, stored in the state dir)")
 	homekitName := flag.String("homekit-name", "Zuli Bridge", "HomeKit bridge name")
+	matterStatusURL := flag.String("matter-status", "http://127.0.0.1:5542/status", "status URL of the Matter bridge (matter/), shown in the web app; \"off\" to disable")
 	flag.Parse()
 
 	stateDir, err := resolveDir(*dir)
@@ -63,7 +64,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	h.Run(ctx)
-	srv := &server{hub: h}
+	srv := &server{hub: h, matter: newMatterClient(*matterStatusURL)}
 	if *homekit {
 		var err error
 		srv.hk, err = startHomeKit(ctx, h, homeKitConfig{
@@ -99,8 +100,9 @@ func main() {
 }
 
 type server struct {
-	hub *hub.Hub
-	hk  *homeKit // nil unless -homekit
+	hub    *hub.Hub
+	hk     *homeKit      // nil unless -homekit
+	matter *matterClient // nil when -matter-status is off
 }
 
 func (s *server) routes(mux *http.ServeMux) {
@@ -122,6 +124,8 @@ func (s *server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/auto", s.wrap(s.handleSetAuto))
 	mux.HandleFunc("GET /api/homekit", s.handleHomeKit)
 	mux.HandleFunc("GET /api/homekit/qr.svg", s.wrap(s.handleHomeKitQR))
+	mux.HandleFunc("GET /api/matter", s.handleMatter)
+	mux.HandleFunc("GET /api/matter/qr.svg", s.wrap(s.handleMatterQR))
 	mux.HandleFunc("GET /api/groups", s.wrap(s.handleListGroups))
 	mux.HandleFunc("POST /api/groups", s.wrap(s.handleCreateGroup))
 	mux.HandleFunc("DELETE /api/groups/{name}", s.wrap(s.handleDeleteGroup))

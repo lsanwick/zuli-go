@@ -4,6 +4,7 @@ import { api, subscribeSSE, type State } from './api'
 import PlugList from './PlugList'
 import Groups from './Groups'
 import HomeKit from './HomeKit'
+import Matter from './Matter'
 
 export default function App() {
   const [state, setState] = useState<State | null>(null)
@@ -96,6 +97,7 @@ export default function App() {
             <Tabs.Tab value="devices">All Devices</Tabs.Tab>
             <Tabs.Tab value="groups">Groups</Tabs.Tab>
             <Tabs.Tab value="homekit">HomeKit</Tabs.Tab>
+            <Tabs.Tab value="matter">Google Home</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="devices" pt="md">
@@ -108,6 +110,10 @@ export default function App() {
 
           <Tabs.Panel value="homekit" pt="md">
             <HomeKit />
+          </Tabs.Panel>
+
+          <Tabs.Panel value="matter" pt="md">
+            <Matter />
           </Tabs.Panel>
         </Tabs>
       )}
